@@ -5,7 +5,7 @@ import TidemarkCore
 /// The widget and the vertical strip, in every state.
 enum WidgetShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan a tide slot on the sky (water behind its name, the big used %, the verdict and the 5-hour line, Claude Code's chip on its plan), then the week band; Claude Code's status stays at the start only when plan limits are off or its plan isn't shown. Image renders can't draw the live frosted glass, so the cards are solid tiles; the in-use effect holds one still frame. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); `*-week-style` shots use Tide: Over the week.")
+        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the week's used % big, the 5-hour % and reset on the right, \"7d ↺\" and the week's reset under, and water at the foot whose level is the week); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`, `*-week-style`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. Claude Code's status stays at the start only when plan limits are off. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); `*-week-style` shots use Tide: Over the week.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -47,65 +47,65 @@ enum WidgetShots: ShotProvider {
             widget("limits-off", "Plan limits off: Claude Code's status and the week, nothing else", width: 280) {
                 let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; return m
             },
-            widget("one-plan", "One plan, Personal: fine, with words for what would go unused", width: 320) {
+            widget("one-plan", "One plan, Personal, as one water card (week 58%, 5-hour 34%), bubbles in the water: Claude Code is using it", width: 320) {
                 stage.mock([.personal], mood: .thinking)
             },
-            widget("two-plans", "Two plans, Claude Code thinking: Personal fine (~20% would go unused), Harbor Labs runs out Sat 2 PM") {
+            widget("two-plans", "Two plans as two water cards: Personal fine (green dot), Harbor Labs running low (triangle, warm glow in the corner); Personal's water has bubbles") {
                 stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek())
             },
-            widget("two-plans-no-week", "The same without a week calendar: no week band") { stage.mock([.personal, .harbor], mood: .thinking) },
-            widget("two-plans-week-off", "Show the week turned off: no week band, the plans take its room") {
+            widget("two-plans-no-week", "The same without a week calendar: identical to two-plans now (the bar has no week band)") { stage.mock([.personal, .harbor], mood: .thinking) },
+            widget("two-plans-week-off", "Show the week turned off: identical to two-plans now (the bar has no week band)") {
                 let m = stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek()); m.settings.showWeekBand = false; return m
             },
-            widget("two-plans-week-style", "Tide set to Over the week: the water traces the week to now, the paler forecast dashed ahead", width: 620) {
+            widget("two-plans-week-style", "Tide set to Over the week: no effect on the bar now (the water card always shows the level); two cards, wider widget", width: 620) {
                 let m = stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek()); m.settings.tideStyle = .week; return m
             },
-            widget("narrow-badge", "Your width now (248 points): narrow slots, Claude Code's badge on Personal's corner", width: 248) {
+            widget("narrow-badge", "Your width (248 points): two water cards 120 points wide, the round 12 target; compare with the mockup", width: 248) {
                 stage.mock([.personal, .harbor], mood: .permission)
             },
-            widget("claude-on-hidden-plan", "Claude Code is on a plan that isn't shown: its status keeps the slot at the start", width: 520) {
+            widget("claude-on-hidden-plan", "Claude Code is on a plan that isn't shown: nothing at the start any more, so this looks like two-plans without bubbles", width: 520) {
                 stage.mock([.personal, .harbor], mood: .thinking, claudeCode: DemoData.lighthouse)
             },
-            widget("three-plans", "Three plans, Lighthouse Co's 5-hour window filling", width: 700) {
+            widget("three-plans", "Three water cards, Lighthouse Co's 5-hour window at 82% (\"full 12:25pm\")", width: 700) {
                 stage.mock([.personal, .harbor, .lighthouse], mood: .tool)
             },
-            widget("out", "One plan out, Claude Code needs you: the square, \"out until Mon 9 AM\", a 5-hour window not started") {
+            widget("out", "One plan out: its card is full to the brim with a red glow and a square, the 5-hour shows a dash with no reset, \"7d ↺ Mon 9 AM\"") {
                 stage.mock([.personal, .harborOut], mood: .permission, week: stage.mockWeek())
             },
-            widget("not-started", "A week that hasn't started: 0% and an empty ring, \"week not started\"", width: 360) {
+            widget("not-started", "A week that hasn't started: 0%, no water and no \"7d\" row", width: 360) {
                 stage.mock([.fresh], mood: .idle)
             },
-            widget("three-digits", "A plan at 100%: the ring's three digits sit well inside it", width: 320) {
+            widget("three-digits", "A plan at 100%: three digits fit the card, water to the brim", width: 320) {
                 stage.mock([.harborOut], mood: .done)
             },
-            widget("org-cant-be-read", "Harbor Labs couldn't be read this round (access refused); Personal could") {
+            widget("org-cant-be-read", "Harbor Labs couldn't be read this round (access refused): its card says so, no water; Personal's reads as normal") {
                 let m = stage.mock([.personal, .harbor], mood: .idle, failing: [DemoData.harbor: .refused]); return m
             },
-            widget("stale", "Every reading over 10 minutes old: hollow shapes, dimmed numbers, \"as of\"") {
+            widget("stale", "Every reading over 10 minutes old: hollow shapes, dimmed numbers, water at half strength and still") {
                 stage.mock([.personal, .harbor], mood: .idle, readAge: 50 * 60)
             },
-            widget("one-plan-stale", "Harbor Labs's reading went stale while Personal's stayed fresh") {
+            widget("one-plan-stale", "Harbor Labs's reading went stale while Personal's stayed fresh: only its card is dimmed and hollow") {
                 stage.mock([.personal, .harbor], mood: .idle, readAges: [DemoData.harbor: 50 * 60])
             },
-            widget("advice", "Switch advice, the wide band: Personal's 5-hour window is busy, so Harbor Labs first", width: 600) {
+            widget("advice", "Switch advice: no band on the bar any more, so this looks like two-plans (Personal's 5-hour at 85%)", width: 600) {
                 stage.mock([.personalBusy, .harbor], mood: .tool)
             },
-            widget("advice-narrow-band", "Switch advice at M: the band shrinks to the arrow", width: 330) {
+            widget("advice-narrow-band", "Switch advice at 330 points: no band on the bar any more, two cards", width: 330) {
                 stage.mock([.personalBusy, .harbor], mood: .tool)
             },
-            widget("long-names", "Sixty-character plan names truncate; the ring and the next plan stay clear", width: 560) {
+            widget("long-names", "Sixty-character plan names truncate with an ellipsis; the next card stays clear", width: 560) {
                 stage.mock([.personal.named("Northern Harbor Maritime Research Laboratories, Lighthouse Division"),
                             .harbor.named("港湾研究所 — 灯台部門 — 潮汐表プロジェクト 🌊 Harbor Labs Extended Edition")], mood: .thinking)
             },
-            widget("week-band-stale", "The week band dimmed: the calendar hasn't written its week in over 36 hours") {
+            widget("week-band-stale", "A stale week calendar: no band on the bar any more, so this looks like two-plans") {
                 stage.mock([.personal, .harbor], mood: .thinking,
                            week: stage.mockWeek { $0.generated = stage.now.addingTimeInterval(-3 * 86400) })
             },
-            widget("week-band-problems", "The week band with a ! : the calendar reports a problem") {
+            widget("week-band-problems", "A week calendar with a problem: no band on the bar any more, so this looks like two-plans") {
                 stage.mock([.personal, .harbor], mood: .thinking,
                            week: stage.mockWeek { $0.problems = [.init(title: "The nightly build didn't run")] })
             },
-            widget("in-use-effect", "Claude Code works on Personal: the in-use glow under its 5-hour cells (a still glow in renders)") {
+            widget("in-use-effect", "Claude Code works on Personal: bubbles rise in its water (fixed positions in renders); Harbor Labs has none") {
                 let m = stage.mock([.personal, .harbor], mood: .tool, working: true); return m
             },
         ]
@@ -113,7 +113,9 @@ enum WidgetShots: ShotProvider {
         for (name, width) in [("xs", 116), ("s", 200), ("m", 290), ("l", 400), ("xl", 560)] as [(String, CGFloat)] {
             let model = { stage.mock([.personal, .harbor], mood: .thinking) }
             let layout = WidgetSizing.layout(width: Double(width), orgs: 2, advice: false, week: false, status: .thinking)
-            shots.append(widget("size-\(name)", "Two plans at \(Int(width)) points: size \(String(describing: layout.size).uppercased()) after the status slot", width: width, model))
+            let card = WaterLayout.cardWidth(total: Double(width), count: 2)
+            let form = WaterLayout.isCompact(cardWidth: card) ? ", the compact form" : ""
+            shots.append(widget("size-\(name)", "Two water cards in \(Int(width)) points: each \(Int(card)) points wide\(form) (the old size name \(String(describing: layout.size).uppercased()) no longer matters)", width: width, model))
         }
         // The widget at the heights real Docks give it: 16 pt is an auto-hiding Dock at its smallest, 64 and 72 pt
         // are Large icons. Height and scale are DockFit's own, so the slots are checked against what they get.
@@ -123,14 +125,14 @@ enum WidgetShots: ShotProvider {
             let height = DockFit.height(screen: screen, visible: visible, tileSize: tile)
             let scale = DockFit.contentScale(screen: screen, visible: visible, tileSize: tile)
             for (name, width) in [("full", 560), ("narrow", 248)] as [(String, CGFloat)] {
-                shots.append(widget("dock-\(Int(tile))-\(name)", "Dock icons \(Int(tile)) pt: the bar is \(Int(height)) pt, contents scaled \(String(format: "%.2f", scale)), so the slot has \(String(format: "%.1f", height / scale)) pt of room; the \(name) slots trim padding and drop the 5-hour row rather than cut off", width: width) {
+                shots.append(widget("dock-\(Int(tile))-\(name)", "Dock icons \(Int(tile)) pt: the bar is \(Int(height)) pt, contents scaled \(String(format: "%.2f", scale)), so the card has \(String(format: "%.1f", height / scale)) pt of room; the \(name) cards drop the \"7d\" row, then the 5-hour reset, and give the water what is left", width: width) {
                     let m = stage.mock([.personal, .harbor], mood: .thinking)
                     m.widgetHeight = CGFloat(height); m.widgetScale = CGFloat(scale)
                     return m
                 })
             }
         }
-        shots.append(widget("text-size-extra-large", "Text size Extra large (150%), 330 points wide", width: 330) {
+        shots.append(widget("text-size-extra-large", "Text size Extra large (150%), 330 points wide: the same two cards, scaled", width: 330) {
             let m = stage.mock([.personal, .harbor], mood: .thinking); m.widgetScale = 1.5; m.widgetHeight = 82 * 1.5; return m
         })
         return shots

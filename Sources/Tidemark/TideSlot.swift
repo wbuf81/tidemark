@@ -79,7 +79,7 @@ private final class FrameReaderView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-private struct ScreenFrameReader: NSViewRepresentable {
+struct ScreenFrameReader: NSViewRepresentable {
     let box: ScreenFrameBox
 
     func makeNSView(context: Context) -> NSView {

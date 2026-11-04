@@ -27,21 +27,36 @@ struct WidgetView: View {
 
     private var layoutWidth: CGFloat { width ?? model.layoutWidth }
 
+    @StateObject private var gate = MotionGate()
+    @Environment(\.renderStyle) private var renderStyle
+
+    /// One water card per plan with clear desktop between them, or one card with a message. The verdicts,
+    /// Claude Code's chip, the switch band and the week band are not drawn here.
     @ViewBuilder
     private var bar: some View {
         if model.limitsOff {
             limitsOffBar
         } else {
-            let layout = WidgetSizing.layout(width: Double(layoutWidth), orgs: model.orgs.count, advice: model.advice != nil,
-                                             week: model.week != nil && model.settings.showWeekBand && !model.orgs.isEmpty && model.widgetMessage == nil,
-                                             status: model.leftStatusMood)
-            // A message (or no plans yet) needs room for its words beside the status slot.
-            let wide = model.orgs.isEmpty || model.widgetMessage != nil
-            let drawn = wide ? max(layout.width, layout.statusWidth + layout.bandWidth + 230) : layout.width
-            GlanceRow(model: model, actions: actions, layout: layout, k: k)
-                .frame(width: CGFloat(drawn) * k, height: model.widgetHeight)
-                // The corner moon sits over the week band; without the band it would cover the last plan.
-                .widgetSky(moon: drawn >= 400 && layout.weekWidth > 0)
+            let total = WidgetSizing.layout(width: Double(layoutWidth), orgs: model.orgs.count, advice: model.advice != nil).width
+            Group {
+                if let message = model.widgetMessage {
+                    ZStack { WaterFace(k: k); MessageCard(message: message, k: k, actions: actions, inset: 12) }
+                        .frame(width: CGFloat(max(total, 230)) * k, height: model.widgetHeight)
+                } else {
+                    let cardWidth = WaterLayout.cardWidth(total: total, count: model.orgs.count)
+                    let compact = WaterLayout.isCompact(cardWidth: cardWidth)
+                    let fit = WaterLayout.fit(room: Double(model.widgetHeight / k), compact: compact)
+                    HStack(spacing: CGFloat(WaterLayout.gap) * k) {
+                        ForEach(model.orgs) { org in
+                            WaterCardView(model: model, org: org, width: CGFloat(cardWidth), fit: fit, compact: compact, k: k,
+                                          windowRuns: gate.runs || renderStyle != .live,
+                                          open: { actions.openDetails(org.id, $0, .slot) })
+                        }
+                    }
+                    .frame(width: CGFloat(total) * k, height: model.widgetHeight)
+                }
+            }
+            .background { if renderStyle == .live { MotionGateReader(gate: gate) } }
         }
     }
 

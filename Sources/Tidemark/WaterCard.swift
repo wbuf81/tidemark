@@ -1,0 +1,544 @@
+import AppKit
+import SwiftUI
+import TidemarkCore
+
+private func hx(_ value: UInt32, _ alpha: Double = 1) -> Color {
+    Color(.sRGB, red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,
+          blue: Double(value & 0xFF) / 255, opacity: alpha)
+}
+
+/// The water card's colours (the round 12 mockup's `W12PAL` and card face), light and dark.
+struct WaterPalette {
+    let faceTop, faceBottom, border, highlight, fg, dim, redInk: Color
+    let top, mid, bottom, back, glow, crest: Color
+    let backOpacity: Double
+    let amber, red: Color
+    let stateGlow: Double
+
+    static let dark = WaterPalette(
+        faceTop: hx(0x181E2C), faceBottom: hx(0x0D121B), border: .white.opacity(0.11), highlight: .white.opacity(0.07),
+        fg: hx(0xF3F6FB), dim: hx(0xE2E8F4, 0.62), redInk: hx(0xFF8E7E),
+        top: hx(0x7FCCFF), mid: hx(0x3C8FF3), bottom: hx(0x2140BE), back: hx(0xA3D0FF), glow: hx(0x77A2FF), crest: hx(0xEAF7FF),
+        backOpacity: 0.30, amber: hx(0xF5A524), red: hx(0xF2584A), stateGlow: 0.20)
+    static let light = WaterPalette(
+        faceTop: hx(0xFFFFFF), faceBottom: hx(0xF0F4F8), border: hx(0x0F172A, 0.08), highlight: .white,
+        fg: hx(0x0B1220), dim: hx(0x566172), redInk: hx(0xB83A2E),
+        top: hx(0xA9DEFF), mid: hx(0x57ABF8), bottom: hx(0x2E69E0), back: hx(0xBFE1FF), glow: hx(0xA4C6FF), crest: .white,
+        backOpacity: 0.55, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.13)
+
+    static func `for`(_ scheme: ColorScheme) -> WaterPalette { scheme == .dark ? .dark : .light }
+}
+
+/// The card's face: a rounded tile with its border and a 1 pt highlight along the top. Corner radius 16 at size 1.
+struct WaterFace: View {
+    let k: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let p = WaterPalette.for(scheme)
+        let shape = RoundedRectangle(cornerRadius: 16 * k, style: .continuous)
+        shape.fill(LinearGradient(colors: [p.faceTop, p.faceBottom], startPoint: .top, endPoint: .bottom))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [p.highlight, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)),
+                                        lineWidth: 1).padding(1))
+            .overlay(shape.strokeBorder(p.border, lineWidth: 1))
+    }
+}
+
+// MARK: Motion state
+
+/// Everything one card's water needs to know about a change in time. A plain value: the drawing closure
+/// reads a copy, never the driver.
+struct WaterState: Equatable {
+    /// The week's % (0...100) the water is heading for or sits at, and the one it left.
+    var toLevel = 0.0
+    var fromLevel = 0.0
+    var eventStart: Date?
+    /// The drift's own clock: its value, its speed (0...1) and whether it is running up, when it last flipped.
+    var driftBase = 0.0
+    var driftRate = 0.0
+    var driftActive = false
+    var driftFlip = Date.distantPast
+    /// The timeline runs until here (a one-off motion or an ease out), and for as long as the drift is active.
+    var busyUntil = Date.distantPast
+
+    private func elapsed(_ now: Date?) -> Double { now.flatMap { n in eventStart.map { n.timeIntervalSince($0) } } ?? .infinity }
+
+    func level(at now: Date?) -> Double {
+        let e = elapsed(now)
+        guard e < WaterMotion.eventDuration else { return toLevel }
+        return fromLevel + (toLevel - fromLevel) * WaterMotion.spring(e)
+    }
+
+    func count(at now: Date?) -> Int {
+        WaterMotion.count(from: Int(fromLevel.rounded()), to: Int(toLevel.rounded()), elapsed: elapsed(now))
+    }
+
+    func slosh(at now: Date?) -> Double {
+        let e = elapsed(now)
+        return e.isFinite ? WaterMotion.slosh(e) : 1
+    }
+
+    /// Seconds since the new reading while a burst of bubbles may still be rising, else nil.
+    func burst(at now: Date?) -> Double? {
+        let e = elapsed(now)
+        return e < WaterMotion.burstSpread + WaterMotion.burstRise ? e : nil
+    }
+
+    private func since(_ now: Date?) -> Double { now.map { max($0.timeIntervalSince(driftFlip), 0) } ?? 1_000 }
+
+    func clock(at now: Date?) -> Double {
+        WaterMotion.driftClock(base: driftBase, startRate: driftRate, active: driftActive, elapsed: since(now))
+    }
+
+    func rate(at now: Date?) -> Double {
+        WaterMotion.rate(startRate: driftRate, active: driftActive, elapsed: since(now))
+    }
+
+    func running(at now: Date) -> Bool { driftActive || now < busyUntil }
+}
+
+/// The last whole % each plan's water showed, and when its card left the screen, so a rebuilt card doesn't
+/// fill again but a widget turned back on does.
+@MainActor private enum WaterMemory {
+    static var level: [String: Double] = [:]
+    static var hidden: [String: Date] = [:]
+
+    static func start(_ id: String, now: Date = Date()) -> Double? {
+        if let at = hidden[id], now.timeIntervalSince(at) > 2 { return nil }
+        return level[id]
+    }
+}
+
+@MainActor final class WaterDriver: ObservableObject {
+    @Published private(set) var state = WaterState()
+    private var started = false
+    private var generation = 0
+
+    /// What the card shows now: the plan's week %, whether it is being worked on, and whether it may move at all
+    /// (not an image render, not Reduce Motion, not an old reading).
+    struct Inputs: Equatable {
+        var hasReading: Bool
+        var used: Double
+        var wants: Bool
+        var animates: Bool
+    }
+
+    func update(_ i: Inputs, plan: String, now: Date = Date()) {
+        var s = state
+        if !started {
+            started = true
+            // A card built again keeps the level it had; a first appearance starts from empty.
+            if let last = WaterMemory.start(plan, now: now) { s.toLevel = last; s.fromLevel = last }
+        }
+        WaterMemory.hidden[plan] = nil
+        // The drift's flips, easing in or out.
+        let want = i.wants && i.animates
+        if want != s.driftActive {
+            s.driftBase = s.clock(at: now)
+            s.driftRate = s.rate(at: now)
+            s.driftActive = want
+            s.driftFlip = now
+            if !want { s.busyUntil = max(s.busyUntil, now.addingTimeInterval(WaterMotion.easeDuration + 0.1)) }
+        }
+        if i.hasReading {
+            let new = i.used.rounded()
+            if !i.animates {
+                s.toLevel = new; s.fromLevel = new; s.eventStart = nil
+            } else if WaterMotion.changed(from: s.toLevel, to: new) {
+                s.fromLevel = s.level(at: now)
+                s.toLevel = new
+                s.eventStart = now
+                s.busyUntil = max(s.busyUntil, now.addingTimeInterval(WaterMotion.eventDuration))
+            }
+            WaterMemory.level[plan] = new
+        }
+        guard s != state else { return }
+        state = s
+        // Nothing else redraws the card when the clock should stop: ask for one more pass after it ends.
+        generation += 1
+        let mine = generation
+        let wait = max(s.busyUntil.timeIntervalSinceNow, 0) + 0.05
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.generation == mine else { return }
+                self.objectWillChange.send()
+            }
+        }
+    }
+
+    func leave(plan: String) { WaterMemory.hidden[plan] = Date() }
+}
+
+/// Whether the windows holding the cards are on screen: the drift stops when they are hidden or covered, the
+/// screens sleep or the session is switched away (the same `WaveGate` the tide's waves answer to).
+@MainActor final class MotionGate: ObservableObject {
+    @Published private(set) var runs = true
+    var gate = WaveGate() { didSet { runs = gate.windowVisible && gate.screensAwake && gate.sessionActive } }
+}
+
+struct MotionGateReader: NSViewRepresentable {
+    let gate: MotionGate
+
+    func makeNSView(context: Context) -> NSView { GateView(gate) }
+    func updateNSView(_ view: NSView, context: Context) {}
+    static func dismantleNSView(_ view: NSView, coordinator: ()) { MainActor.assumeIsolated { (view as? GateView)?.shutDown() } }
+
+    @MainActor private final class GateView: NSView {
+        let gate: MotionGate
+        private var centre: [NSObjectProtocol] = []
+        private var workspace: [NSObjectProtocol] = []
+
+        init(_ gate: MotionGate) { self.gate = gate; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        private func refresh() {
+            gate.gate.windowVisible = window.map { $0.isVisible && $0.occlusionState.contains(.visible) } ?? false
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            shutDown()
+            guard let window else { return }
+            let center = NotificationCenter.default
+            let recheck: (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
+            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification,
+                         NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+                centre.append(center.addObserver(forName: name, object: window, queue: .main, using: recheck))
+            }
+            centre.append(center.addObserver(forName: .tideWavesRecheck, object: nil, queue: .main, using: recheck))
+            let shared = NSWorkspace.shared.notificationCenter
+            func watch(_ name: Notification.Name, _ change: @escaping (inout WaveGate) -> Void) {
+                workspace.append(shared.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { if let self { change(&self.gate.gate) } }
+                })
+            }
+            watch(NSWorkspace.screensDidSleepNotification) { $0.screensAwake = false }
+            watch(NSWorkspace.screensDidWakeNotification) { $0.screensAwake = true }
+            watch(NSWorkspace.sessionDidResignActiveNotification) { $0.sessionActive = false }
+            watch(NSWorkspace.sessionDidBecomeActiveNotification) { $0.sessionActive = true }
+            refresh()
+        }
+
+        func shutDown() {
+            gate.gate.windowVisible = false
+            for token in centre { NotificationCenter.default.removeObserver(token) }
+            for token in workspace { NSWorkspace.shared.notificationCenter.removeObserver(token) }
+            centre = []; workspace = []
+        }
+    }
+}
+
+// MARK: Drawing
+
+private struct SeededRandom {
+    var state: UInt64
+    init(_ text: String) {
+        state = text.utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
+    }
+    mutating func next() -> Double {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
+    }
+}
+
+/// What the canvas draws, as plain values.
+struct WaterSpec {
+    var plan: String
+    var width: CGFloat
+    var height: CGFloat
+    var bandTop: CGFloat
+    /// The week's % the water stands at right now (0...100, between values while it moves).
+    var level: Double
+    var old: Bool
+    var palette: WaterPalette
+    /// Amber or red glow from the top-right corner, or none.
+    var glow: Color?
+    var sloshMultiplier: Double
+    var clock: Double
+    /// 0...1: how much the drift, the breathing and the bubbles are going.
+    var intensity: Double
+    /// Bubbles rise (Claude Code is using the plan), or sit still at fixed places (renders, Reduce Motion).
+    var bubbles: Bool
+    var burst: Double?
+}
+
+enum WaterDrawing {
+    private static func wavePath(from x0: CGFloat, y: CGFloat, to end: CGFloat, period: CGFloat, amp: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: x0, y: y))
+        var x = x0
+        while x < end {
+            path.addQuadCurve(to: CGPoint(x: x + period / 2, y: y), control: CGPoint(x: x + period / 4, y: y - amp))
+            path.addQuadCurve(to: CGPoint(x: x + period, y: y), control: CGPoint(x: x + period * 3 / 4, y: y + amp))
+            x += period
+        }
+        return path
+    }
+
+    private static func closed(_ wave: Path, from x0: CGFloat, deep: CGFloat) -> Path {
+        var path = wave
+        path.addLine(to: CGPoint(x: wave.currentPoint?.x ?? x0, y: deep))
+        path.addLine(to: CGPoint(x: x0, y: deep))
+        path.closeSubpath()
+        return path
+    }
+
+    private static func fraction(_ x: Double) -> Double { x - x.rounded(.down) }
+
+    static func draw(_ context: inout GraphicsContext, size: CGSize, spec s: WaterSpec) {
+        let w = s.width, h = s.height, p = s.palette
+        let k = size.width / w
+        var ctx = context
+        ctx.scaleBy(x: k, y: k)
+        // The state glow, from the top-right corner (an ellipse as wide and tall as the card).
+        if let glow = s.glow {
+            var g = ctx
+            g.translateBy(x: w, y: 0)
+            g.scaleBy(x: w, y: h)
+            g.fill(Path(CGRect(x: -1, y: 0, width: 1, height: 1)),
+                   with: .radialGradient(Gradient(colors: [glow.opacity(p.stateGlow), glow.opacity(0)]),
+                                         center: .zero, startRadius: 0, endRadius: 1))
+        }
+        guard s.level > 0 else { return }
+        if s.old { ctx.opacity = 0.5 }
+        let ys = CGFloat(WaterLayout.surface(bandTop: Double(s.bandTop), height: Double(h), used: s.level))
+        let depth = h - ys
+        let deep = h + 30
+        let end = w + 80
+        // Both waves swell together, never above the band's top.
+        let front = WaterMotion.wave(amp: 2.3, lift: 0, multiplier: s.sloshMultiplier, surface: Double(ys), bandTop: Double(s.bandTop))
+        let back = WaterMotion.wave(amp: 2.0, lift: 3.4, multiplier: s.sloshMultiplier, surface: Double(ys), bandTop: Double(s.bandTop))
+        let fx0 = -56 - CGFloat(fraction(s.clock / 7)) * 56
+        let bx0 = -72 + CGFloat(fraction(s.clock / 12)) * 72
+        let backLine = wavePath(from: bx0, y: ys - CGFloat(back.lift), to: end, period: 72, amp: CGFloat(back.amp))
+        ctx.fill(closed(backLine, from: bx0, deep: deep), with: .color(p.back.opacity(p.backOpacity)))
+        let frontLine = wavePath(from: fx0, y: ys, to: end, period: 56, amp: CGFloat(front.amp))
+        let body = closed(frontLine, from: fx0, deep: deep)
+        ctx.fill(body, with: .linearGradient(
+            Gradient(stops: [.init(color: p.top, location: 0), .init(color: p.mid, location: 0.42), .init(color: p.bottom, location: 1)]),
+            startPoint: CGPoint(x: 0, y: ys - 3), endPoint: CGPoint(x: 0, y: h)))
+        ctx.stroke(frontLine, with: .color(p.crest.opacity(0.16)), lineWidth: 3.6)
+        ctx.stroke(frontLine, with: .color(p.crest.opacity(0.9)), lineWidth: 1.1)
+
+        var water = ctx
+        water.clip(to: body)
+        var rnd = SeededRandom(s.plan)
+        // Light rays, breathing between 45% and 100% while the water moves (a steady 72% at rest).
+        let n = WaterLayout.rayCount(width: Double(w), depth: Double(depth))
+        let slant = depth * 0.3
+        water.drawLayer { layer in
+            layer.addFilter(.blur(radius: 2.2))
+            for i in 0..<n {
+                let x = w * (CGFloat(i) + 0.25 + CGFloat(rnd.next()) * 0.5) / CGFloat(n)
+                let rw = 12 + CGFloat(rnd.next()) * 14
+                let phase = rnd.next()
+                let breath = 0.45 + 0.55 * (0.5 - 0.5 * cos(2 * Double.pi * (s.clock / 11 + phase)))
+                let op = 0.72 + (breath - 0.72) * s.intensity
+                var ray = Path()
+                ray.move(to: CGPoint(x: x, y: ys + 2))
+                ray.addLine(to: CGPoint(x: x + rw, y: ys + 2))
+                ray.addLine(to: CGPoint(x: x + rw + slant + 5, y: deep))
+                ray.addLine(to: CGPoint(x: x + slant - 3, y: deep))
+                ray.closeSubpath()
+                layer.fill(ray, with: .linearGradient(
+                    Gradient(stops: [.init(color: .white.opacity(0.24 * op), location: 0), .init(color: .white.opacity(0), location: 0.6)]),
+                    startPoint: CGPoint(x: 0, y: ys + 2), endPoint: CGPoint(x: 0, y: deep)))
+            }
+        }
+        // The glow on the floor.
+        var floor = water
+        floor.translateBy(x: w * 0.5, y: h + 4)
+        floor.scaleBy(x: w * 0.55, y: max(10, depth * 0.8))
+        floor.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)),
+                   with: .radialGradient(Gradient(colors: [p.glow.opacity(0.55), p.glow.opacity(0)]), center: .zero, startRadius: 0, endRadius: 1))
+        // Bubbles: the plan's own while Claude Code uses it, and a short burst on a new reading.
+        func bubble(_ x: CGFloat, _ y0: CGFloat, _ r: CGFloat, progress t: Double, strength: Double) {
+            let y = y0 + (ys + 3 - y0) * CGFloat(t)
+            let fade = t < 0.12 ? t / 0.12 * 0.9 : t < 0.82 ? 0.9 - (t - 0.12) / 0.7 * 0.15 : 0.75 * (1 - t) / 0.18
+            let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+            var b = water
+            b.opacity = max(fade, 0) * strength
+            b.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.12)))
+            b.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.75)), lineWidth: 0.8)
+        }
+        if s.bubbles && depth > 4 {
+            var r = SeededRandom(s.plan + "bubbles")
+            for _ in 0..<min(6, max(4, Int(w / 40))) {
+                let x = 8 + CGFloat(r.next()) * (w - 16)
+                let y0 = h - 2 - CGFloat(r.next()) * depth * 0.25
+                let radius = 0.9 + CGFloat(r.next()) * 1.5
+                let d = 2.6 + r.next() * 2.6
+                let off = r.next() * d
+                if s.intensity > 0 {
+                    bubble(x, y0, radius, progress: fraction((s.clock + off) / d), strength: s.intensity)
+                } else {
+                    bubble(x, y0, radius, progress: fraction(off / d) * 0.6 + 0.2, strength: 1)
+                }
+            }
+        }
+        if let t = s.burst, depth > 4 {
+            var r = SeededRandom(s.plan + "burst")
+            for _ in 0..<WaterMotion.burstCount {
+                let x = 8 + CGFloat(r.next()) * (w - 16)
+                let radius = 1.0 + CGFloat(r.next()) * 1.4
+                let delay = r.next() * WaterMotion.burstSpread
+                let progress = (t - delay) / WaterMotion.burstRise
+                if progress > 0, progress < 1 { bubble(x, h - 2, radius, progress: progress, strength: 1) }
+            }
+        }
+    }
+}
+
+// MARK: The card
+
+/// One plan as a card: its name, the week's % big, the 5-hour % and resets, and the water under the words, its
+/// level the week's used fraction. Claude Code working on the plan sets the water moving (drift, rays, bubbles);
+/// a new reading counts the number, springs the level and sloshes the waves once. Clicking opens its details.
+struct WaterCardView: View {
+    @ObservedObject var model: AppModel
+    let org: Org
+    /// The card's width in points at text size 1, and the fit every card in the row shares.
+    let width: CGFloat
+    let fit: WaterLayout.Fit
+    let compact: Bool
+    let k: CGFloat
+    /// The window is on screen (see `MotionGate`).
+    let windowRuns: Bool
+    let open: (CGRect) -> Void
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.renderStyle) private var renderStyle
+    @Environment(\.showsInUse) private var showsInUse
+    @StateObject private var frame = ScreenFrameBox()
+    @StateObject private var driver = WaterDriver()
+
+    var body: some View {
+        let glance = model.glance(for: org)
+        let old = model.isOld(org)
+        let used = Double(Int((glance?.week.used ?? 0).rounded()))
+        let inUse = glance != nil && model.inUse(for: org) && model.settings.effectStyle != .off && showsInUse
+        let animates = !reduceMotion && renderStyle == .live && !old
+        let inputs = WaterDriver.Inputs(hasReading: glance != nil, used: used, wants: inUse && windowRuns, animates: animates)
+        let state = animates ? driver.state : nil
+        Group {
+            if let state, state.running(at: Date()) {
+                TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+                    card(glance, old: old, used: used, inUse: inUse, state: state, now: context.date)
+                }
+            } else {
+                card(glance, old: old, used: used, inUse: inUse, state: state, now: nil)
+            }
+        }
+        .frame(width: width * k)
+        .frame(maxHeight: .infinity)
+        .background { if renderStyle == .live { ScreenFrameReader(box: frame) } }
+        .onAppear { driver.update(inputs, plan: org.id) }
+        .onChange(of: inputs) { _, new in driver.update(new, plan: org.id) }
+        .onDisappear { driver.leave(plan: org.id) }
+        .orgButton(label) { open(frame.screenRect) }
+    }
+
+    private var label: String {
+        model.summary(for: org) + (model.codeMood(for: org).map { " Claude Code: \($0.word)." } ?? "")
+    }
+
+    private func card(_ glance: Glance?, old: Bool, used: Double, inUse: Bool, state: WaterState?, now: Date?) -> some View {
+        let p = WaterPalette.for(scheme)
+        let shape = RoundedRectangle(cornerRadius: 16 * k, style: .continuous)
+        return ZStack(alignment: .topLeading) {
+            WaterFace(k: k)
+            if let glance {
+                water(old: old, used: used, inUse: inUse, state: state, now: now, p: p).clipShape(shape)
+                full(glance, old: old, state: state, now: now, p: p)
+            } else {
+                missing(old: old, p: p)
+            }
+        }
+    }
+
+    private func water(old: Bool, used: Double, inUse: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> some View {
+        GeometryReader { geo in
+            let tone = model.state(for: org)
+            let spec = WaterSpec(
+                plan: org.id, width: width, height: geo.size.height / k, bandTop: CGFloat(fit.bandTop),
+                level: state.map { $0.level(at: now) } ?? used, old: old, palette: p,
+                glow: tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
+                sloshMultiplier: state.map { $0.slosh(at: now) } ?? 1,
+                clock: state.map { $0.clock(at: now) } ?? 0,
+                intensity: state.map { $0.rate(at: now) } ?? 0,
+                bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) })
+            Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func nameRow(_ state: PlanState?, old: Bool, p: WaterPalette) -> some View {
+        HStack(spacing: 5 * k) {
+            StateShape(state, hollow: old, size: 8 * k)
+            Text(org.name).font(.system(size: 11 * k, weight: .medium)).foregroundStyle(p.dim).lineLimit(1).truncationMode(.tail)
+        }
+        .frame(height: 14 * k)
+    }
+
+    private func full(_ glance: Glance, old: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> some View {
+        let weekOut = (glance.week.used ?? 0) >= 100
+        let session = glance.session
+        let shown = state.map { $0.count(at: now) } ?? Int((glance.week.used ?? 0).rounded())
+        let reading = model.latest[org.id]?.adjusted(to: model.now)
+        let fiveInk = old ? p.dim : (session.tone == .red && !weekOut ? p.redInk : p.fg)
+        let five = Text("5h ").foregroundColor(p.dim) + Text(weekOut ? "—" : session.percentText).fontWeight(.medium).foregroundColor(fiveInk)
+        return VStack(alignment: .leading, spacing: 0) {
+            nameRow(model.state(for: org), old: old, p: p)
+            Spacer().frame(height: 2 * k)
+            HStack(alignment: .bottom, spacing: 4 * k) {
+                (Text("\(shown)").font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? p.dim : p.fg)
+                 + Text("%").font(.system(size: 11 * k, weight: .regular)).foregroundColor(p.dim))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: fit.bigSize * k, alignment: .bottom)
+                if !compact {
+                    Spacer(minLength: 2 * k)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        five.frame(height: 11 * k)
+                        if fit.fiveReset, !weekOut {
+                            Text(model.glanceNote(session)).foregroundStyle(p.dim).frame(height: 11 * k)
+                        }
+                    }
+                    .font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.bottom, 1 * k)
+                }
+            }
+            if compact, fit.fiveLine {
+                Spacer().frame(height: 1 * k)
+                five.font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
+            }
+            if !compact, fit.weekRow,
+               let line = WaterLayout.weekResetLine(reset: reading?.weekResetsAt, now: model.now, formatting: model.formatting) {
+                Spacer().frame(height: 1 * k)
+                Text(line).font(.system(size: 10 * k)).foregroundStyle(p.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
+            }
+        }
+        .monospacedDigit()
+        .padding(.top, 7 * k).padding(.leading, 11 * k).padding(.trailing, 9 * k)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func missing(old: Bool, p: WaterPalette) -> some View {
+        let problem = model.orgProblems[org.id]
+        return VStack(alignment: .leading, spacing: 2 * k) {
+            nameRow(model.state(for: org), old: old, p: p)
+            Text(problem == nil ? "No reading yet" : "Couldn’t read").font(.system(size: 11 * k, weight: .semibold))
+                .foregroundStyle(p.fg).lineLimit(1)
+            if let problem, !compact {
+                let text = UsageCopy.short(problem)
+                Text(text.prefix(1).uppercased() + text.dropFirst()).font(.system(size: 10 * k)).foregroundStyle(p.dim).lineLimit(2)
+            }
+        }
+        .padding(.top, 7 * k).padding(.leading, 11 * k).padding(.trailing, 9 * k)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
