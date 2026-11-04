@@ -27,10 +27,10 @@
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-water-dark.png">
-        <img src="docs/images/feature-water-light.png" alt="The widget beside the Dock: a card of water for Personal, 34% of its 5 hours with the water at 58% of the week, and one for Harbor Labs, 12% of its 5 hours with the water at 81% of the week.">
+        <img src="docs/images/feature-water-light.png" alt="The widget beside the Dock under a sunset sky (a starry night in dark mode): Personal, 34% of its 5 hours with the water at 58% of the week; Harbor Labs, 12% with the water at 81%; Lighthouse Co, out, its water brimming with a red glow.">
       </picture>
       <br><b>Each plan is a card of water</b><br>
-      Beside your Dock, each plan is a card with the water rising as you use the week. The big number is your 5 hours. Right-click for <i>Big number</i> and <i>Water shows</i> to swap them.
+      Beside your Dock, each plan is a card with the water rising as you use the week. The big number is your 5 hours. The sky behind it follows the time of day, from dawn to a starry night, with the sun or moon shimmering on the water. Right-click for <i>Big number</i> and <i>Water shows</i> to swap them.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -38,7 +38,7 @@
         <img src="docs/images/feature-working-light.png" alt="The widget's two cards: Personal's water choppy, with bubbles rising, because Claude Code is working on it, and Harbor Labs's water flat.">
       </picture>
       <br><b>Choppy while Claude Code works</b><br>
-      When Claude Code is working on a plan, that plan's water gets choppy and bubbles rise. It settles when Claude Code stops.
+      When Claude Code is working on a plan, that plan's water gets choppy and bubbles rise. It settles back to a gentle sway when Claude Code stops, and a plan that's out brims to the top with a red glow.
     </td>
   </tr>
   <tr>

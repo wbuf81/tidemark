@@ -6,6 +6,9 @@
   number is your 5 hours, with the week's number small beside it. The notch (small glasses of water at rest, the same
   cards when it opens), the side strip, the plan's details card and the plan-limits-off cards all use it.
 - Right-click the widget for Big number and Water shows, to swap the 5 hours and the week.
+- The sky behind the water follows the time of day: dawn, day, sunset and night, with the sun or moon and its path
+  shimmering on the water, and stars at night. Idle water sways gently and catches the light; a plan that's out
+  brims to the top with a red glow. Settings → Widget turns the sky or the idle motion off; Reduce Motion stills it.
 - The water gets choppy while Claude Code works on a plan: both waves swell and fall, drift faster, and bubbles rise.
   It settles when Claude Code stops. The notch's small glass bobs.
 - A plan's details card opens above its card, centred on it.

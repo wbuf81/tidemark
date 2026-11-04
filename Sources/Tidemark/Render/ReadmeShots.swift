@@ -95,12 +95,14 @@ enum ReadmeShots: ShotProvider {
         /// A rectangular capture (a window, a pane, a card of ours with square corners) in the tile's corner radius and border.
         func framed<V: View>(_ v: V) -> AnyView { AnyView(v.clipShape(ReadmeTile.shape).overlay(ReadmeTile.shape.strokeBorder(Palette.line, lineWidth: 0.5))) }
         shots += [
-            feature("water", "the widget's two water cards, Personal 34% of its 5 hours with the water at 58% of the week, Harbor Labs 12% with the water at 81%", maxScale: 2.4) { _ in
-                AnyView(WidgetView(model: stage.mock([.personal, .harbor], mood: nil, week: stage.mockWeek()), actions: .none, width: 330).fixedSize())
+            feature("water", "the widget's water cards under the sky: sunset in the light picture, a starry night in the dark one; Personal 34% of its 5 hours with the water at 58% of the week, Harbor Labs 12% at 81%, Lighthouse Co out and brimming", maxScale: 2.4) { dark in
+                AnyView(WidgetView(model: stage.mock([.personal, .harbor, .lighthouseOut], mood: nil, week: stage.mockWeek()), actions: .none, width: 376).fixedSize()
+                    .environment(\.renderSkyBand, dark ? .night : .sunset))
             },
-            feature("working", "Claude Code working on Personal: its water choppy with bubbles, Harbor Labs's flat", maxScale: 2.4) { _ in
+            feature("working", "Claude Code working on Personal: its water choppy with bubbles, Harbor Labs's calm; day in the light picture, night in the dark one", maxScale: 2.4) { dark in
                 AnyView(WidgetView(model: readmePlans(stage, mood: .tool), actions: .none, width: 330).fixedSize()
-                    .environment(\.waterRenderMotion, choppyPeak))
+                    .environment(\.waterRenderMotion, choppyPeak)
+                    .environment(\.renderSkyBand, dark ? .night : .day))
             },
             feature("battery", "the menu bar's batteries", maxScale: 2.0) { dark in AnyView(ReadmeMenuBar(items: readmeBatteries(), dark: dark)) },
             feature("details", "Harbor Labs's details card: the water header, then the run-out forecast, pace, the week as a line and the busiest hours", maxScale: 1.6) { _ in
