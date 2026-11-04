@@ -17,21 +17,20 @@ import CoreGraphics
         return PlanDetails.make(reading: r, history: past, now: now, formatting: fmt, isOld: old)
     }
 
-    @Test func fillsEveryPartForAPlanThatRunsOutEarly() throws {
+    @Test func fillsEveryPartForAPlanThatRunsOutEarly() {
         let d = Self.harbor()
         #expect(d.state == .runsOutEarly)
-        #expect(d.left == 19)
         #expect(d.sentence == "34 h until empty, if the pace holds")
         #expect(d.locked == "Locked 59 h, back Sun 9 AM")
-        #expect(d.pie != nil)
+        #expect(d.verdictLines == ["34 h until empty, if the pace holds", "Locked 59 h, back Sun 9 AM"])
         #expect(d.chart != nil)
         #expect(d.hasHistory)
         #expect(d.asOf == nil)
         #expect(d.pace?.level == .fast)
-        #expect(d.fiveHour.used == 12)
-        #expect(d.fiveHour.resets == "resets 2:02 PM")
-        let knob = try #require(d.fiveHour.now)
-        #expect(near(knob, 50, 0.5))   // 2.5 of 5 hours to go
+        // The header water card's numbers: the 5 hours at 12% (back 2:02 PM) and the week at 81% (back Sun).
+        #expect(d.glance.session.used == 12 && d.glance.week.used == 81)
+        #expect(d.fiveNote == "↺ 2:02pm")
+        #expect(d.weekReset == Self.reset)
         #expect(d.busiest.count == 3)
         #expect(d.busiest.allSatisfy { $0.range.contains("–") && $0.used.hasSuffix("%") })
     }
@@ -42,6 +41,7 @@ import CoreGraphics
         #expect(d.state == .fine)
         #expect(d.sentence == "~20% left at reset")
         #expect(d.locked == nil)
+        #expect(d.verdictLines == ["~20% left at reset"])
     }
 
     @Test func anOldReadingSaysAsOf() {
@@ -53,14 +53,13 @@ import CoreGraphics
         let d = Self.harbor(history: false)
         #expect(!d.hasHistory)
         #expect(d.busiest.isEmpty)
-        #expect(d.left == 19)
     }
 
     @Test func noFiveHourWindowIsNotStarted() {
         let r = reading(week: 10, weekResetsAt: Self.reset, at: Self.now)
         let d = PlanDetails.make(reading: r, history: [], now: Self.now, formatting: fmt, isOld: false)
-        #expect(d.fiveHour.resets == "not started")
-        #expect(d.fiveHour.now == nil)
+        #expect(d.fiveNote == "not started")
+        #expect(d.glance.session.used == 0)
     }
 
     @Test func aFullWeekSaysSinceWhenItWasLockedAndHasNoPace() {
@@ -70,8 +69,8 @@ import CoreGraphics
                        reading(org: "harbor", week: 100, weekResetsAt: Self.reset, at: out)]
         let d = PlanDetails.make(reading: r, history: history, now: Self.now, formatting: fmt, isOld: false)
         #expect(d.state == .out)
-        #expect(d.left == 0)
         #expect(d.locked == "Locked since Mon 6 PM")
+        #expect(d.verdictLines == ["Out until Sun 9 AM", "Locked since Mon 6 PM"])
         #expect(d.pace == nil)
         #expect(d.sentence == "Out until Sun 9 AM")
     }
@@ -83,6 +82,19 @@ import CoreGraphics
         #expect(d.sentence == "Nearly out · 8% left")
         #expect(d.locked == nil)
         #expect(d.pace != nil)
+    }
+}
+
+/// The details card's top is a 300 by 132 water card at the bar's type sizes but the 5 hours' 40 pt number.
+@Suite struct DetailsHeaderSuite {
+    @Test func theHeaderIsAWaterCardTheWidthOfTheCard() {
+        #expect(DetailsPlacement.width == 300)
+        #expect(DetailsPlacement.headerHeight == 132)
+        #expect(DetailsPlacement.cornerRadius == 22)
+        let fit = WaterLayout.headerFit
+        #expect(fit.bigSize == 40)
+        #expect(fit.bottomRow && fit.rightReset && fit.otherLine)
+        #expect(fit.contentHeight(compact: false) <= DetailsPlacement.headerHeight)
     }
 }
 

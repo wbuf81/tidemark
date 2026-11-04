@@ -1,18 +1,7 @@
 import Testing
 @testable import TidemarkCore
 
-@Suite struct TideStyleSuite {
-    @Test func labelsAreTheMockupsWords() {
-        #expect(TideStyle.level.label == "Water level")
-        #expect(TideStyle.week.label == "Over the week")
-    }
-
-    @Test func rawValuesAreTheSavedWords() {
-        #expect(TideStyle.allCases.map(\.rawValue) == ["level", "week"])
-        #expect(TideStyle(rawValue: "week") == .week)
-        #expect(TideStyle(rawValue: "nonsense") == nil)
-    }
-
+@Suite struct WaveGateSuite {
     @Test func theWavesDriftOnlyWhenNothingSaysStop() {
         var gate = WaveGate()
         #expect(!gate.runs)   // no window yet

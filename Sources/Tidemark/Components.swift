@@ -37,31 +37,3 @@ struct ActionChip: View {
         .buttonStyle(.plain)
     }
 }
-
-/// Claude Code's status at the start of the widget: its glyph, its word and "Claude Code". At XS the
-/// glyph alone.
-struct StatusSlot: View {
-    let mood: CodeMood
-    let width: CGFloat
-    let k: CGFloat
-
-    var body: some View {
-        let compact = width <= 32 * k
-        VStack(spacing: 3 * k) {
-            StatusGlyph(mood, size: 20 * k)
-            if !compact {
-                Text(mood.word).font(Theme.font(11.5 * k, .semibold))
-                    .foregroundStyle(mood == .permission ? Palette.blueInk : Palette.bright)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                Text("Claude Code").font(Theme.font(10 * k))
-                    .foregroundStyle(mood == .permission ? Palette.blueInk : Palette.faint)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-            }
-        }
-        .padding(.horizontal, 5 * k)
-        .frame(width: width, alignment: .center)
-        .frame(maxHeight: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Claude Code: \(mood.word)")
-    }
-}

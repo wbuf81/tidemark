@@ -240,8 +240,6 @@ enum ShellShots: ShotProvider {
             ("Widget → Place", "Show as Notch", WidgetTab.notchPlaces.map(\.1).joined(separator: ", ")),
             ("Widget → Opens to", "Show as Notch", WidgetTab.notchSizes.map(\.1).joined(separator: ", ")),
             ("Widget → Text size", "Always (widget and notch)", WidgetView.sizes.map(\.0).joined(separator: ", ")),
-            ("Widget → In-use effect", "Show as Widget", EffectStyle.allCases.map { WidgetView.title($0) }.joined(separator: ", ")),
-            ("Widget → Amount", "Show as Widget", EffectAmount.allCases.map { WidgetView.title($0) }.joined(separator: ", ")),
             ("Plans → Shared with the desktop app", "With two or more plans shown; it lists the shown plans", [DemoData.personal, DemoData.harbor].map(\.name).joined(separator: ", ")),
             ("Week → Week starts on", "Always", WeekTab.weekStarts.map(\.1).joined(separator: ", ")),
             ("Week → Weekly report", "Always", WeekTab.reportModes.map(\.1).joined(separator: ", ")),

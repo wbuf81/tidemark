@@ -222,10 +222,11 @@ struct ReadmeDetailsCard: View {
     let orgID: String
     var body: some View {
         if let org = model.orgs.first(where: { $0.id == orgID }), let reading = model.latest[orgID] {
-            PlanDetailsView(name: org.name,
+            PlanDetailsView(id: org.id, name: org.name,
                             details: PlanDetails.make(reading: reading.adjusted(to: model.now), history: model.history, now: model.now,
                                                       formatting: model.formatting, thresholds: model.settings.thresholds, isOld: model.isOld(org)),
-                            formatting: model.formatting, isOld: model.isOld(org))
+                            formatting: model.formatting, now: model.now, isOld: model.isOld(org), working: model.inUse(for: org),
+                            choices: model.waterChoices)
         }
     }
 }

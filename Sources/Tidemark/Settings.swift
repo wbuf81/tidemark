@@ -53,25 +53,14 @@ final class Settings: ObservableObject {
     @Published var notchRim: Bool { didSet { defaults.set(notchRim, forKey: "notchRim") } }
     /// The notch's width at rest, in points at text size 1.
     @Published var notchWidth: Double { didSet { defaults.set(notchWidth, forKey: "notchWidth") } }
-    /// How an org that's in use shows it, and how many particles.
-    /// How each plan's tide is drawn in the widget: the water level, or the week as it filled.
-    @Published var tideStyle: TideStyle { didSet { defaults.set(tideStyle.rawValue, forKey: "tideStyle") } }
     /// Which limit is the water card's big number, and which the water's level shows.
     @Published var bigNumber: WidgetLimit { didSet { defaults.set(bigNumber.rawValue, forKey: "bigNumber") } }
     @Published var waterShows: WidgetLimit { didSet { defaults.set(waterShows.rawValue, forKey: "waterShows") } }
     /// The week band at the end of the widget; off leaves it out.
     @Published var showWeekBand: Bool { didSet { defaults.set(showWeekBand, forKey: "showWeekBand") } }
-    @Published var effectStyle: EffectStyle {
-        didSet {
-            defaults.set(effectStyle.rawValue, forKey: "effectStyle")
-            if effectStyle != .off { defaults.set(effectStyle.rawValue, forKey: "lastEffectStyle") }
-        }
-    }
-    /// The last in-use style that wasn't Off, for the water cards' bubbles toggle to switch back on to.
-    var lastEffectStyle: EffectStyle {
-        EffectStyle(rawValue: defaults.string(forKey: "lastEffectStyle") ?? "").flatMap { $0 == .off ? nil : $0 } ?? .sparks
-    }
-    @Published var effectAmount: EffectAmount { didSet { defaults.set(effectAmount.rawValue, forKey: "effectAmount") } }
+    /// Bubbles rise in a plan's water while Claude Code works on it. Before the in-use styles went, "Off" was a style:
+    /// an old saved `effectStyle` of "off" still turns them off.
+    @Published var bubblesWhileWorking: Bool { didSet { defaults.set(bubblesWhileWorking, forKey: "bubblesWhileWorking") } }
     @Published var themeChoice: ThemeChoice { didSet { defaults.set(themeChoice.rawValue, forKey: "themeChoice") } }
     /// The Insights window's model rows (Fable) and 5-hour rows.
     @Published var showModelRows: Bool { didSet { defaults.set(showModelRows, forKey: "showModelRows") } }
@@ -128,12 +117,10 @@ final class Settings: ObservableObject {
         notchOpensTo = NotchOpenSize(rawValue: defaults.string(forKey: "notchOpensTo") ?? "") ?? .l
         notchRim = defaults.object(forKey: "notchRim") as? Bool ?? false
         notchWidth = defaults.object(forKey: "notchWidth") as? Double ?? 214
-        tideStyle = TideStyle(rawValue: defaults.string(forKey: "tideStyle") ?? "") ?? .level
         bigNumber = WidgetLimit(rawValue: defaults.string(forKey: "bigNumber") ?? "") ?? .fiveHours
         waterShows = WidgetLimit(rawValue: defaults.string(forKey: "waterShows") ?? "") ?? .week
         showWeekBand = defaults.object(forKey: "showWeekBand") as? Bool ?? true
-        effectStyle = EffectStyle(rawValue: defaults.string(forKey: "effectStyle") ?? "") ?? .flow
-        effectAmount = EffectAmount(rawValue: defaults.string(forKey: "effectAmount") ?? "") ?? .normal
+        bubblesWhileWorking = defaults.object(forKey: "bubblesWhileWorking") as? Bool ?? (defaults.string(forKey: "effectStyle") != "off")
         themeChoice = ThemeChoice(rawValue: defaults.string(forKey: "themeChoice") ?? "") ?? .followMac
         showModelRows = defaults.object(forKey: "showModelRows") as? Bool ?? true
         showSessionRows = defaults.object(forKey: "showSessionRows") as? Bool ?? true
@@ -172,7 +159,7 @@ final class Settings: ObservableObject {
         widgetWidth = fresh.widgetWidth; stripWidth = fresh.stripWidth; fitBesideDock = fresh.fitBesideDock
         measureDock = fresh.measureDock; displayMode = fresh.displayMode; notchLook = fresh.notchLook
         notchPlace = fresh.notchPlace; notchOpensTo = fresh.notchOpensTo; notchRim = fresh.notchRim
-        notchWidth = fresh.notchWidth; tideStyle = fresh.tideStyle; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; showWeekBand = fresh.showWeekBand; effectStyle = fresh.effectStyle; effectAmount = fresh.effectAmount
+        notchWidth = fresh.notchWidth; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; showWeekBand = fresh.showWeekBand; bubblesWhileWorking = fresh.bubblesWhileWorking
         themeChoice = fresh.themeChoice; showModelRows = fresh.showModelRows; showSessionRows = fresh.showSessionRows
         wallpaperDay = fresh.wallpaperDay; wallpaperNight = fresh.wallpaperNight
         weekStart = fresh.weekStart; reportMode = fresh.reportMode

@@ -24,6 +24,25 @@ import Testing
         #expect(!WaterLayout.nameInitialOnly(cardWidth: 120))
     }
 
+    /// The side strip stacks the same cards as wide as itself: the bar's full card from 100 pt, the compact one under.
+    @Test func theStripsCardsAreFullFromAHundredPointsAndCompactUnder() {
+        #expect(!WaterLayout.isCompact(cardWidth: WidgetSizing.clampStrip(112)))
+        #expect(WaterLayout.isCompact(cardWidth: WidgetSizing.clampStrip(64)))
+        #expect(WidgetSizing.stripSize(width: 99) == .narrow)
+        #expect(WidgetSizing.stripSize(width: 100) == .wide)
+        #expect(WaterLayout.stripCardHeight(compact: false) == 82)
+        #expect(WaterLayout.stripCardHeight(compact: true) == 74)
+        // The strip's cards keep everything their height needs: the full card its bottom row, the compact its other line.
+        #expect(WaterLayout.fit(room: WaterLayout.stripCardHeight(compact: false), compact: false).bottomRow)
+        #expect(WaterLayout.fit(room: WaterLayout.stripCardHeight(compact: true), compact: true).otherLine)
+    }
+
+    @Test func theStripsWeekResetIsTheDayOnly() {
+        #expect(!WaterLayout.dayOnly(bigPercent: 34))
+        #expect(WaterLayout.dayOnly(bigPercent: 34, strip: true))
+        #expect(WaterLayout.dayOnly(bigPercent: 100, strip: false))
+    }
+
     @Test func theFullCardAtTodaysHeight() {
         let fit = WaterLayout.fit(room: 82, compact: false)
         #expect(fit.bottomRow && fit.rightReset && fit.otherLine)

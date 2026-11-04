@@ -81,10 +81,10 @@ enum SettingsShots: ShotProvider {
             shot(.widget, "week-off", "Plan limits off, Show the week switched off: the only widget Settings row that is about the week band, and the bar leaves the band out") {
                 hub($0, model: { let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; m.settings.showWeekBand = false; return m }())
             },
-            shot(.widget, "notch", "Show as Notch: Shape, Place, Width, Opens to Medium or Large, Status rim; no in-use effect") {
+            shot(.widget, "notch", "Show as Notch: Shape, Place, Width, Opens to Medium or Large, Status rim, Big number, Water shows, text size, and the Bubbles while Claude Code works switch") {
                 hub($0, model: on { $0.settings.displayMode = .notch })
             },
-            shot(.widget, "vertical", "The widget on a side edge: Tide and Show the week, the in-use effect and its amount; no Fit beside the Dock or Measure the Dock, no Big number or Water shows") {
+            shot(.widget, "vertical", "The widget on a side edge: the same rows as the bar (Big number, Water shows, text size, the Bubbles switch); no Fit beside the Dock or Measure the Dock") {
                 hub($0, model: on { $0.vertical = true })
             },
             shot(.widget, "dragged", "The widget dragged off the snap points: Position reads Where you dragged it") {

@@ -5,7 +5,7 @@ import TidemarkCore
 /// The details card, drawn for the sample plans.
 enum DetailsShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The details card", "The card that opens when a plan is clicked (300 points wide, on the card sky), for Personal 58% fine, Harbor Labs 81% running out and Harbor Labs out; then Harbor Labs with an old reading (\"As of\" under the header, dimmed pie) and with no history yet (\"Not enough readings yet\" in place of the chart and hours).")
+        ("The details card", "The card that opens when a plan is clicked (300 points wide, on the water card's face): a 300 by 132 water card across the top, the verdict lines, pace, the week's chart, the busiest hours and Open Usage…. Personal 58% fine, Harbor Labs 81% running out and Harbor Labs out; then Harbor Labs with an old reading (\"As of\" under the header, faint water) and with no history yet (\"Not enough readings yet\" in place of the chart and hours).")
     }
 
     private struct Sample {
@@ -39,11 +39,12 @@ enum DetailsShots: ShotProvider {
     private static let harborOut = sample("Harbor Labs", org: "harbor-out", used: 100, session: 62, nowDay: 6.9,
                                           points: [(1, 22), (2, 38), (3, 55), (4, 75), (5.6, 90), (5.7, 95), (5.8, 98), (5.88, 100)])
 
-    private static func card(_ s: Sample, old: Bool = false, history: Bool = true) -> some View {
+    private static func card(_ s: Sample, old: Bool = false, history: Bool = true, working: Bool = false) -> some View {
         let past = history ? s.history : []
         let now = old ? s.now.addingTimeInterval(50 * 60) : s.now
         let details = PlanDetails.make(reading: s.reading.adjusted(to: now), history: past, now: now, formatting: formatting, isOld: old)
-        return PlanDetailsView(name: s.name, details: details, formatting: formatting, isOld: old)
+        return PlanDetailsView(id: s.reading.org, name: s.name, details: details, formatting: formatting, now: now, isOld: old,
+                               working: working)
             .padding(24).background(Palette.tile)
     }
 
@@ -54,10 +55,10 @@ enum DetailsShots: ShotProvider {
             }
         }
         return [
-            shot("personal", "Personal, 58% used and fine: the verdict line, no locked line, pace, week, 5 hours, busiest hours", { card(personal) }),
-            shot("harbor", "Harbor Labs, 81% used and running out: hours until empty, the locked line with its hatch, the dashed forecast", { card(harbor) }),
-            shot("harbor-out", "Harbor Labs out: the hatch from where it ran out", { card(harborOut) }),
-            shot("old-reading", "Harbor Labs with a reading 50 minutes old: \"As of\" under the header, hollow shape, dimmed pie", { card(harbor, old: true) }),
+            shot("personal", "Personal, 58% used and fine: the water card across the top (5 hours 34% big, the week as the water, bubbles: Claude Code is working on it), the verdict line, no locked line, pace, week, busiest hours", { card(personal, working: true) }),
+            shot("harbor", "Harbor Labs, 81% used and running out: the header with its amber glow, hours until empty, the locked line with its hatch, the dashed forecast", { card(harbor) }),
+            shot("harbor-out", "Harbor Labs out: the header full of water reading Out, the hatch from where it ran out", { card(harborOut) }),
+            shot("old-reading", "Harbor Labs with a reading 50 minutes old: \"As of\" under the header, hollow shape, faint water", { card(harbor, old: true) }),
             shot("no-history", "Harbor Labs with only its latest reading: \"Not enough readings yet\" where the chart and hours would be", { card(harbor, history: false) }),
         ]
     }

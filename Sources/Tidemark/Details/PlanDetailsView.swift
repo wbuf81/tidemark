@@ -1,71 +1,56 @@
 import SwiftUI
 import TidemarkCore
 
-/// The details card (the mockups' `fx_panel`) on the card sky: header, what's left with the forecast
-/// pie, the locked line, pace, the week, the 5 hours, the busiest hours and "Open Usage…".
-/// 300 pt wide; as tall as its contents.
+/// The details card on the water card's face (dark #181E2C to #0D121B, light white to #F0F4F8, radius 22): a 300 by 132
+/// water card across the top (the plan's two limits, the water at the Water shows level, bubbles while Claude Code
+/// works on it), the verdict lines under it, then pace, the week's chart, the busiest hours and "Open Usage…", each
+/// section divided by a 1 pt line. 300 pt wide; as tall as its contents.
 struct PlanDetailsView: View {
+    let id: String
     let name: String
     let details: PlanDetails
     let formatting: Formatting
+    var now = Date()
     var isOld = false
+    /// Claude Code is working on this plan (the header's bubbles).
+    var working = false
+    var choices = WaterChoices(big: .fiveHours, shows: .week, bubbles: true)
     var openUsage: () -> Void = {}
 
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let p = TidePalette.for(scheme)
-        VStack(alignment: .leading, spacing: 10) {
-            header(p)
-            if let asOf = details.asOf {
-                Text(asOf).font(.system(size: 11)).foregroundColor(p.dim).accessibilityLabel(asOf)
-            }
-            big(p)
-            if let locked = details.locked { lockedLine(locked, p) }
-            if let pace = details.pace { divider(p); paceBlock(pace, p) }
-            divider(p)
+        let p = WaterPalette.for(scheme)
+        let shape = RoundedRectangle(cornerRadius: DetailsPlacement.cornerRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            verdictSection(p)
+            if let pace = details.pace { divider(p); paceSection(pace, p) }
             if details.hasHistory, let chart = details.chart {
-                caption("This week", Self.legend(chart), p)
-                DetailsChart(chart: chart, formatting: formatting)
                 divider(p)
-            }
-            fiveHour(p)
-            divider(p)
-            if details.hasHistory {
-                if details.busiest.isEmpty {
-                    Text("No busy hours yet this week.").font(.system(size: 12)).foregroundColor(p.dim)
-                    divider(p)
-                } else {
-                    caption("Busiest hours", "used that hour", p)
-                    ForEach(Array(details.busiest.enumerated()), id: \.offset) { _, hour in
-                        HStack {
-                            Text(hour.range).foregroundColor(p.fg)
-                            Spacer(minLength: 8)
-                            Text(hour.used).fontWeight(.medium).foregroundColor(p.fg)
-                        }
-                        .font(.system(size: 12)).monospacedDigit()
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(hour.range), \(hour.used) used")
-                    }
-                    divider(p)
+                VStack(alignment: .leading, spacing: 7) {
+                    caption("This week", Self.legend(chart), p)
+                    DetailsChart(chart: chart, formatting: formatting)
                 }
-            } else {
-                Text("Not enough readings yet").font(.system(size: 12)).foregroundColor(p.dim)
-                divider(p)
+                .padding(.horizontal, 16).padding(.vertical, 11)
             }
+            divider(p)
+            hoursSection(p)
+            divider(p)
             // A real button, so the keyboard and VoiceOver reach it.
             Button(action: openUsage) {
-                Text("Open Usage…").font(.system(size: 12, weight: .semibold)).foregroundColor(p.fg)
+                Text("Open Usage…").font(.system(size: 12.5, weight: .semibold)).foregroundColor(p.fg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 11).padding(.bottom, 13)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open Usage for \(name)")
         }
-        .padding(.init(top: 14, leading: 16, bottom: 12, trailing: 16))
         .frame(width: DetailsPlacement.width, alignment: .leading)
-        .background(TideSky(.card))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(p.line, lineWidth: 1))
+        .background(LinearGradient(colors: [p.faceTop, p.faceBottom], startPoint: .top, endPoint: .bottom))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(p.border, lineWidth: 1))
         .environment(\.layoutDirection, .leftToRight)
     }
 
@@ -77,96 +62,104 @@ struct PlanDetailsView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func header(_ p: TidePalette) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            HStack(spacing: 6) {
-                StateShape(details.state, hollow: isOld, size: 9)
-                Text(name).font(.system(size: 13, weight: .semibold)).foregroundColor(p.fg)
-            }
-            Spacer(minLength: 8)
-            Text("weekly limit").font(.system(size: 11)).foregroundColor(p.faint)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityLabel("\(name) details, weekly limit")
+    private var header: some View {
+        let data = WaterCardData(
+            id: id, name: name, glance: details.glance, state: details.state, old: isOld, working: working,
+            weekReset: details.weekReset, fiveNote: details.fiveNote, now: now, formatting: formatting, problem: nil,
+            label: "\(name) details. " + Copy.widgetSummary(name, glance: details.glance, readAt: nil, now: now, formatting: formatting))
+        return WaterCardView(data: data, choices: choices, style: .header, width: DetailsPlacement.width, fit: WaterLayout.headerFit,
+                             compact: false, k: 1, windowRuns: true)
+            .frame(height: DetailsPlacement.headerHeight)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    private func big(_ p: TidePalette) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                (Text("\(details.left)").font(.system(size: 40, weight: .light))
-                    + Text("% left").font(.system(size: 16, weight: .light)).foregroundColor(p.dim))
-                    .foregroundColor(p.fg).tracking(-0.8).monospacedDigit().lineLimit(1)
-                Text(details.sentence).font(.system(size: 12.5)).foregroundColor(p.fg)
-                    .fixedSize(horizontal: false, vertical: true)
+    /// The verdict lines in today's words, the hatch swatch before the locked one.
+    private func verdictSection(_ p: WaterPalette) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let asOf = details.asOf {
+                Text(asOf).font(.system(size: 11)).foregroundColor(p.dim).accessibilityLabel(asOf)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(details.left)% left. \(details.sentence)")
-            Spacer(minLength: 0)
-            if let pie = details.pie {
-                ForecastPie(pie: pie, size: 64, isOld: isOld)
-                    .accessibilityHidden(false)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Week forecast, \(pie.used)% used")
+            Text(details.sentence).font(.system(size: 12.5)).foregroundColor(p.fg).fixedSize(horizontal: false, vertical: true)
+            if let locked = details.locked {
+                HStack(spacing: 6) {
+                    Canvas { ctx, size in
+                        let box = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 2)
+                        TideHatch.fill(&ctx, region: box, spacing: 4, stripe: 1.4, stripeColor: p.red, base: p.red.opacity(0.18))
+                    }
+                    .frame(width: 12, height: 12).accessibilityHidden(true)
+                    Text(locked).font(.system(size: 11.5)).foregroundColor(p.redInk)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(locked)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16).padding(.top, 11).padding(.bottom, 12)
     }
 
-    private func lockedLine(_ text: String, _ p: TidePalette) -> some View {
-        HStack(spacing: 6) {
-            Canvas { ctx, size in
-                let box = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 2)
-                TideHatch.fill(&ctx, region: box, spacing: 4, stripe: 1.4, stripeColor: p.redMark, base: p.redMark.opacity(0.18))
-            }
-            .frame(width: 12, height: 12).accessibilityHidden(true)
-            Text(text).font(.system(size: 11.5)).foregroundColor(p.red)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text)
-    }
-
-    private func paceBlock(_ pace: PaceReading, _ p: TidePalette) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private func paceSection(_ pace: PaceReading, _ p: WaterPalette) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
             caption("Pace", pace.text, p)
             HStack(spacing: 4) {
                 ForEach([PaceLevel.light, .even, .fast], id: \.self) { level in
                     let on = level == pace.level
-                    VStack(spacing: 4) {
-                        Capsule().fill(on ? p.fg : p.track).frame(height: 5)
-                        Text(level.label).font(.system(size: 10.5, weight: on ? .semibold : .regular))
-                            .foregroundColor(on ? p.fg : p.faint)
+                    VStack(spacing: 5) {
+                        Capsule().fill(on ? DetailsInk.blue : p.fg.opacity(0.12)).frame(height: 4)
+                        Text(level.label).font(.system(size: 11.5, weight: on ? .semibold : .regular))
+                            .foregroundColor(on ? p.fg : p.dim)
                     }
                 }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Pace: \(pace.level.label.lowercased()), \(pace.text)")
         }
+        .padding(.horizontal, 16).padding(.vertical, 11)
     }
 
-    private func fiveHour(_ p: TidePalette) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            caption("5 hours", details.fiveHour.resets, p)
-            HStack(spacing: 6) {
-                Text("\(details.fiveHour.used)% used").font(.system(size: 10.5)).foregroundColor(p.dim).monospacedDigit()
-                    .fixedSize()
-                FiveHourLine(used: Double(details.fiveHour.used), now: details.fiveHour.now)
+    private func hoursSection(_ p: WaterPalette) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if !details.hasHistory {
+                Text("Not enough readings yet").font(.system(size: 12)).foregroundColor(p.dim)
+            } else if details.busiest.isEmpty {
+                Text("No busy hours yet this week.").font(.system(size: 12)).foregroundColor(p.dim)
+            } else {
+                caption("Busiest hours", "used that hour", p)
+                ForEach(Array(details.busiest.enumerated()), id: \.offset) { _, hour in
+                    HStack {
+                        Text(hour.range).foregroundColor(p.fg)
+                        Spacer(minLength: 8)
+                        Text(hour.used).fontWeight(.semibold).foregroundColor(p.fg)
+                    }
+                    .font(.system(size: 12)).monospacedDigit()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(hour.range), \(hour.used) used")
+                }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("5 hours: \(details.fiveHour.used)% used, \(details.fiveHour.resets)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 11)
     }
 
-    private func caption(_ left: String, _ right: String, _ p: TidePalette) -> some View {
+    private func caption(_ left: String, _ right: String, _ p: WaterPalette) -> some View {
         HStack {
-            Text(left.uppercased()).font(.system(size: 9.5, weight: .semibold)).tracking(0.8)
+            Text(left.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
             Spacer(minLength: 8)
-            Text(right).font(.system(size: 9.5))
+            Text(right).font(.system(size: 10.5))
         }
-        .foregroundColor(p.faint)
+        .foregroundColor(p.dim)
         .accessibilityHidden(true)
     }
 
-    private func divider(_ p: TidePalette) -> some View {
-        Rectangle().fill(p.line).frame(height: 1)
+    /// A 1 pt line: white at 9% on the dark face, navy at 8% on the light one.
+    private func divider(_ p: WaterPalette) -> some View {
+        Rectangle().fill(scheme == .dark ? Color.white.opacity(0.09) : Color(.sRGB, red: 15 / 255, green: 23 / 255, blue: 42 / 255, opacity: 0.08))
+            .frame(height: 1)
     }
+}
+
+/// The blues the details card's chart and pace bar share: the water's.
+enum DetailsInk {
+    static let blue = Color(.sRGB, red: 0x4A / 255, green: 0x9B / 255, blue: 0xF0 / 255)
+    static let top = Color(.sRGB, red: 0x5A / 255, green: 0xA8 / 255, blue: 0xF5 / 255)
+    static let bottom = Color(.sRGB, red: 0x2A / 255, green: 0x5F / 255, blue: 0xD8 / 255)
 }

@@ -7,7 +7,6 @@ public enum WidgetMenuModel {
     /// What a menu item asks the app to do.
     public enum Command: Equatable, Sendable {
         case refresh, hideForAnHour, openWeekCalendar, openSettings, signIn, quit
-        case setTide(TideStyle)
         case setShowWeek(Bool)
         case setBigNumber(WidgetLimit)
         case setWaterShows(WidgetLimit)
@@ -26,10 +25,11 @@ public enum WidgetMenuModel {
     /// Where the menu opens: each surface lists only what changes what it draws.
     public enum Surface: Equatable, Sendable {
         /// The horizontal widget: water cards (Big number, Water shows), or with plan limits off Claude Code's
-        /// status and the week band.
+        /// status card and the week card.
         case bar(limitsOff: Bool)
-        /// The side strip: tides (Tide), or with plan limits off the same as the bar.
+        /// The side strip: the same as the bar.
         case strip(limitsOff: Bool)
+        /// The notch: the same water cards, on black.
         case notch
 
         var limitsOff: Bool {
@@ -41,25 +41,21 @@ public enum WidgetMenuModel {
     }
 
     /// The entries in order. Open week calendar needs a week to open (`calendar`). Show the week appears only where
-    /// a week band is drawn: the bar or strip with plan limits off. Big number and Water shows are the water cards'
-    /// (the bar with plan limits on); Tide is the strip's and the notch's. Sign in… shows only while signed out.
+    /// a week card is drawn: the bar or strip with plan limits off. Big number and Water shows are the water cards'
+    /// (the bar, the strip and the notch with plan limits on). Sign in… shows only while signed out.
     /// Each choice shows its check mark from the setting it sets.
-    public static func entries(signedIn: Bool, calendar: Bool, tide: TideStyle, showWeek: Bool,
+    public static func entries(signedIn: Bool, calendar: Bool, showWeek: Bool,
                                surface: Surface = .bar(limitsOff: false),
                                bigNumber: WidgetLimit = .fiveHours, waterShows: WidgetLimit = .week) -> [Entry] {
         var items = [Entry(title: "Refresh now", command: .refresh), Entry(title: "Hide for 1 hour", command: .hideForAnHour)]
         if calendar { items.append(Entry(title: "Open week calendar", command: .openWeekCalendar)) }
         switch surface {
-        case .bar(limitsOff: false):
+        case .bar(limitsOff: false), .strip(limitsOff: false), .notch:
             items.append(Entry(title: "Big number", children: WidgetLimit.allCases.map { limit in
                 Entry(title: limit.label, command: .setBigNumber(limit), checked: limit == bigNumber)
             }))
             items.append(Entry(title: "Water shows", children: WidgetLimit.allCases.map { limit in
                 Entry(title: limit.label, command: .setWaterShows(limit), checked: limit == waterShows)
-            }))
-        case .strip(limitsOff: false), .notch:
-            items.append(Entry(title: "Tide", children: TideStyle.allCases.map { style in
-                Entry(title: style.label, command: .setTide(style), checked: style == tide)
             }))
         case .bar(limitsOff: true), .strip(limitsOff: true):
             if calendar { items.append(Entry(title: "Show the week", command: .setShowWeek(!showWeek), checked: showWeek)) }

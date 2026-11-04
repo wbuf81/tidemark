@@ -16,8 +16,6 @@ final class NotchState: ObservableObject {
     @Published var trailingInset: CGFloat = 0
     @Published var edgeInset: CGFloat = 0
     @Published var k: CGFloat = 1
-    /// The width at rest, in points at text size 1.
-    @Published var restWidth: Double = 214
 }
 
 /// The hardware notch: flush to two screen edges, one rounded corner (16), and a flare (14)
@@ -62,9 +60,6 @@ extension NotchLook {
     /// The notch is always black, like the hardware one: every word on it is lifted to pass on black.
     func background(dark: Bool) -> Color { .black }
 
-    /// The empty part of the hairline bars and the open card's bars.
-    func track(dark: Bool) -> Color { Palette.notchTrack }
-
     /// The island's 1 pt edge; the hardware notch has none.
     func border(dark: Bool) -> Color {
         switch self {
@@ -81,27 +76,19 @@ extension NotchLook {
     }
 }
 
-/// The notch at rest: Claude Code's status glyph, then each plan's small ring, state shape and week %,
-/// and what the width has room for.
+/// The notch at rest: each plan's tiny glass of water (at the Water shows level) and its big number's %. Claude Code's
+/// status glyph stands alone only where there are no plan cards (limits off, or a message in their place).
 private struct NotchRestContent: View {
     @ObservedObject var model: AppModel
     var actions: AppActions
     let k: CGFloat
-    let restWidth: Double
 
     var body: some View {
-        let tier = NotchSizing.rest(width: restWidth, orgs: model.orgs.count, advice: model.advice != nil)
         let word = GlanceCopy.notchWord(signedIn: model.signedIn || model.limitsOff, problem: model.limitsOff ? nil : problemWhenUnread,
                                         loading: !model.limitsOff && model.widgetMessage != nil, message: model.widgetMessage)
-        let urgent = NotchSizing.urgentIndex(model.orgs.map { model.state(for: $0) })
+        let showsPlans = !model.limitsOff && model.widgetMessage == nil
         HStack(spacing: 10 * k) {
-            if let advice = model.advice {
-                Text("⇄").font(Theme.font(13 * k, .bold)).foregroundStyle(model.adviceTone.ink)
-                    .fixedSize()
-                    .accessibilityLabel("Move Claude Code to \(advice.target.name): \(advice.reason).")
-            }
-            // Like the widget and the open notch: no status when nothing reports one (L15).
-            if let mood = model.codeMood {
+            if !showsPlans, let mood = model.codeMood {
                 StatusGlyph(mood, size: 15 * k)
                     .accessibilityLabel("Claude Code: \(mood.word)")
             }
@@ -113,10 +100,8 @@ private struct NotchRestContent: View {
                 }
                 .accessibilityElement(children: .combine)
                 .help(model.widgetMessage?.sentence ?? word)
-            } else if !model.limitsOff {
-                ForEach(Array(model.orgs.enumerated()), id: \.element.id) { index, org in
-                    orgView(org, tier: tier, showsUrgent: index == urgent)
-                }
+            } else if showsPlans {
+                ForEach(model.orgs) { org in orgView(org) }
             }
         }
         .padding(.horizontal, 14 * k)
@@ -127,33 +112,18 @@ private struct NotchRestContent: View {
         model.orgs.allSatisfy { model.glance(for: $0) == nil } ? model.refreshProblem : nil
     }
 
-    private func orgView(_ org: Org, tier: NotchRest, showsUrgent: Bool) -> some View {
+    private func orgView(_ org: Org) -> some View {
         let glance = model.glance(for: org)
-        let state = model.state(for: org), old = model.isOld(org)
-        return HStack(spacing: 4 * k) {
-            if let pie = model.weekPie(for: org) {
-                ForecastPie(pie: pie, size: 18 * k, isOld: old)
-            } else {
-                WeekRing(used: glance.map { $0.week.used ?? 0 }, elapsed: (glance?.week.elapsed ?? 0) * 100, state: state,
-                         size: 18 * k, showsNumber: false, dimmed: old, firstReadDay: model.firstReadDay(for: org))
-            }
-            StateShape(state, hollow: old, size: 8 * k).fixedSize()
+        let old = model.isOld(org)
+        return HStack(spacing: 5 * k) {
             if let glance {
-                if tier >= .percents {
-                    Text(glance.week.percentText).font(Theme.font(11 * k, .semibold))
-                        .foregroundStyle(old ? Palette.notchDim : Palette.notchBright).fixedSize()
-                }
-                if tier >= .bars {
-                    hairline(glance.session).frame(width: CGFloat(NotchSizing.hairlineWidth) * k)
-                }
-                if tier == .numbers {
-                    // The 5-hour % of every plan; the urgent plan shows the limit that made it urgent, in its
-                    // state's ink (M7).
-                    let limit = showsUrgent ? glance.mostUrgent : glance.session
-                    Text(limit.percentText).font(Theme.font(11 * k, showsUrgent ? .bold : .regular))
-                        .foregroundStyle(showsUrgent ? (state == .fine || state == nil ? Palette.notchBright : UsageText.ink(state)) : Palette.notchDim)
-                        .fixedSize()
-                }
+                let five = Double(Int((glance.session.used ?? 0).rounded())), week = Double(Int((glance.week.used ?? 0).rounded()))
+                NotchTankView(level: WaterLayout.waterLevel(shows: model.settings.waterShows, five: five, week: week), old: old, k: k)
+                Text(NotchTank.text(big: model.settings.bigNumber, five: five, week: week))
+                    .font(.system(size: 11.5 * k, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(old ? Palette.notchDim : Palette.notchBright).fixedSize()
+            } else {
+                StateShape(model.state(for: org), hollow: true, size: 8 * k).fixedSize()
             }
         }
         .accessibilityElement(children: .ignore)
@@ -161,41 +131,68 @@ private struct NotchRestContent: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { actions.openWindow(.usage, org.id) }
     }
+}
 
-    /// One bar width for every plan, continuous (no cells) when it would be narrower than 30 pt.
-    private func hairline(_ limit: GlanceLimit) -> some View {
-        let height = 4 * k
-        return GeometryReader { proxy in
-            if proxy.size.width < CGFloat(NotchSizing.continuousBelow) * k {
-                GlanceCell(shape: RoundedRectangle(cornerRadius: height / 2), track: Palette.notchTrack, color: limit.tone.color,
-                           fill: CGFloat((limit.used ?? 0) / 100), hatched: false, k: k)
-            } else {
-                HStack(spacing: 1.5 * k) {
-                    ForEach(0..<limit.cells, id: \.self) { i in
-                        GlanceCell(shape: RoundedRectangle(cornerRadius: height / 2), track: Palette.notchTrack,
-                                   color: limit.tone.color, fill: CGFloat(limit.cellFill(i)), hatched: false, k: k)
-                    }
-                }
+/// A tiny glass: 11 by 15, a 1 pt white rim at 40%, water clipped inside it at `level` % with a 0.9 pt light crest, in
+/// the bar's water gradient. An old reading's glass is dim.
+struct NotchTankView: View {
+    let level: Double
+    let old: Bool
+    let k: CGFloat
+
+    var body: some View {
+        let w = CGFloat(NotchTank.width), h = CGFloat(NotchTank.height)
+        let p = WaterPalette.dark
+        Canvas { ctx, size in
+            var c = ctx
+            c.scaleBy(x: size.width / w, y: size.height / h)
+            if old { c.opacity = 0.45 }
+            let y = CGFloat(NotchTank.surface(used: level))
+            var water = c
+            water.clip(to: Path(roundedRect: CGRect(x: 1, y: 1, width: w - 2, height: h - 2), cornerRadius: 2.5))
+            if level > 0 {
+                water.fill(Path(CGRect(x: 0, y: y, width: w, height: h)), with: .linearGradient(
+                    Gradient(stops: [.init(color: p.top, location: 0), .init(color: p.mid, location: 0.42), .init(color: p.bottom, location: 1)]),
+                    startPoint: CGPoint(x: 0, y: y), endPoint: CGPoint(x: 0, y: h)))
+                water.fill(Path(CGRect(x: 0, y: y, width: w, height: 0.9)), with: .color(p.crest))
             }
+            c.stroke(Path(roundedRect: CGRect(x: 0.6, y: 0.6, width: w - 1.2, height: h - 1.2), cornerRadius: 3),
+                     with: .color(.white.opacity(0.4)), lineWidth: 1)
         }
-        .frame(height: height)
+        .frame(width: w * k, height: h * k)
+        .accessibilityHidden(true)
     }
 }
 
-/// The notch open: the widget's glance row at the open size.
+/// The notch open: the widget's water cards on black (the dark face in both themes), 10 pt of padding and 8 pt between
+/// cards; with plan limits off the status card and the week card; a message in a plan's place stays a message.
 private struct NotchOpenContent: View {
     @ObservedObject var model: AppModel
     var actions: AppActions
     let k: CGFloat
-    let restWidth: Double
 
     var body: some View {
-        let orgs = model.orgs.count, advice = model.advice != nil
-        let width = NotchSizing.openWidth(orgs: orgs, size: model.settings.notchOpensTo, advice: advice,
-                                          restWidth: restWidth, status: model.leftStatusMood)
-        GlanceRow(model: model, actions: actions,
-                  layout: WidgetSizing.layout(width: width, orgs: orgs, advice: advice, week: false, status: model.leftStatusMood), k: k,
-                  anchor: .notch)
+        let pad = CGFloat(NotchSizing.openPadding) * k
+        Group {
+            if model.limitsOff {
+                LimitsOffCardsView(model: model, actions: actions, k: k, darkFace: true)
+            } else if let message = model.widgetMessage {
+                MessageCard(message: message, k: k, actions: actions)
+            } else {
+                let width = NotchSizing.openCardWidth(model.settings.notchOpensTo)
+                let compact = WaterLayout.isCompact(cardWidth: width)
+                let fit = WaterLayout.fit(room: WaterLayout.stripCardHeight(compact: compact), compact: compact)
+                HStack(spacing: CGFloat(WaterLayout.gap) * k) {
+                    ForEach(model.orgs) { org in
+                        WaterCardView(data: model.waterData(for: org), choices: model.waterChoices, style: .notch, width: CGFloat(width),
+                                      fit: fit, compact: compact, k: k, windowRuns: true,
+                                      open: { actions.openDetails(org.id, $0, .notch) })
+                    }
+                }
+            }
+        }
+        .padding(pad)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -206,8 +203,6 @@ struct NotchView: View {
     var actions: AppActions
     @ObservedObject var state: NotchState
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.renderStyle) private var renderStyle
 
     private var look: NotchLook { state.look }
     private var place: NotchPlace { state.place }
@@ -232,7 +227,6 @@ struct NotchView: View {
                 .modifier(LookShadow(look: look, color: look.shadow(dark: dark), k: k))
             // A 2 pt stroke clipped to the shape leaves its inner 1 pt, as a strokeBorder would.
             if look == .island { shape.stroke(look.border(dark: dark), lineWidth: 2).clipShape(shape) }
-            glow(shape)
             content
                 .animation(.easeInOut(duration: 0.15), value: state.open)
                                 .frame(width: glass.width, height: glass.height)
@@ -240,8 +234,6 @@ struct NotchView: View {
                 .position(x: glass.midX, y: glass.midY)
             rim(glass)
         }
-        .environment(\.glanceTrack, look.track(dark: dark))
-        .environment(\.showsInUse, false)
         .environment(\.colorScheme, .dark)
         .contentShape(shape)
         .onTapGesture { actions.openWindow(.usage, nil) }
@@ -269,10 +261,10 @@ struct NotchView: View {
     @ViewBuilder
     private var content: some View {
         if state.open {
-            NotchOpenContent(model: model, actions: actions, k: k, restWidth: state.restWidth)
+            NotchOpenContent(model: model, actions: actions, k: k)
                 .transition(.opacity)
         } else {
-            NotchRestContent(model: model, actions: actions, k: k, restWidth: state.restWidth)
+            NotchRestContent(model: model, actions: actions, k: k)
                 .transition(.opacity)
         }
     }
@@ -291,28 +283,6 @@ struct NotchView: View {
                 .frame(width: max(glass.width - 36 * k, 0), height: 2 * k)
                 .position(x: glass.midX, y: place == .topRight ? glass.maxY - k : glass.minY + k)
         }
-    }
-
-    /// Advice at rest: the shape's edge in amber, or red when Claude Code's own 5-hour is full.
-    /// Core Animation breathes it (full to 55% over 1.2 s each way) in the window server; still
-    /// with Reduce Motion, and drawn in SwiftUI in image renders, which can't show Core Animation.
-    @ViewBuilder
-    private func glow(_ shape: AnyShape) -> some View {
-        if model.advice != nil, !state.open {
-            let tone = glowTone
-            if renderStyle != .live {
-                shape.stroke(tone.opacity(0.7), lineWidth: 1.5)
-                    .shadow(color: tone.opacity(0.35), radius: 9)
-            } else {
-                GlowLayer(path: shape.path(in: .zero).cgPath, color: NSColor(tone), animates: !reduceMotion)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-
-    private var glowTone: Color {
-        model.adviceTone.color
     }
 }
 
@@ -350,76 +320,5 @@ private struct LookShadow: ViewModifier {
         case .hardware: content.shadow(color: color, radius: 4 * k, y: 3 * k)
         case .island: content.shadow(color: color, radius: 12 * k, x: 0, y: 8 * k)
         }
-    }
-}
-
-/// The advice glow as a stroked, shadowed layer whose opacity breathes in the window server.
-private struct GlowLayer: NSViewRepresentable {
-    var path: CGPath
-    var color: NSColor
-    var animates: Bool
-
-    func makeNSView(context: Context) -> GlowLayerView { GlowLayerView() }
-
-    func updateNSView(_ view: GlowLayerView, context: Context) {
-        view.color = color
-        view.path = path
-        view.animates = animates
-    }
-}
-
-private final class GlowLayerView: NSView {
-    private let stroke = CAShapeLayer()
-    /// The shape in SwiftUI's y-down coordinates; flipped to the layer's when laid out.
-    var path: CGPath? { didSet { if path != oldValue { needsLayout = true } } }
-    var color = NSColor.systemOrange { didSet { if color != oldValue { applyColor() } } }
-    var animates = true { didSet { if animates != oldValue { restart() } } }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        stroke.fillColor = nil
-        stroke.lineWidth = 1.5
-        stroke.shadowRadius = 9
-        stroke.shadowOffset = .zero
-        stroke.shadowOpacity = 1
-        layer?.addSublayer(stroke)
-        applyColor()
-        restart()
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        stroke.frame = bounds
-        var flip = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
-        stroke.path = path?.copy(using: &flip)
-        CATransaction.commit()
-    }
-
-    private func applyColor() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        stroke.strokeColor = color.withAlphaComponent(0.7).cgColor
-        stroke.shadowColor = color.withAlphaComponent(0.35).cgColor
-        CATransaction.commit()
-    }
-
-    private func restart() {
-        stroke.removeAllAnimations()
-        guard animates else { return }
-        let breathe = CABasicAnimation(keyPath: "opacity")
-        breathe.fromValue = 1
-        breathe.toValue = 0.55
-        breathe.duration = 1.2
-        breathe.autoreverses = true
-        breathe.repeatCount = .infinity
-        breathe.isRemovedOnCompletion = false
-        stroke.add(breathe, forKey: "breathe")
     }
 }

@@ -52,8 +52,6 @@ final class AppModel: ObservableObject {
 
     let settings: Settings
     let formatting = Formatting()
-    /// The tide pieces worked out per plan (see `TideKey`).
-    let tideCache = TideCache()
     /// Claude Code's plan is nearly out, or will run out well before it resets: the notice to post.
     var onOut: ((Notice) -> Void)?
     /// Claude Code's 5-hour window is nearly full: the notice to post.
@@ -117,12 +115,6 @@ final class AppModel: ObservableObject {
         return refreshProblem.map(GlanceCopy.problem) ?? GlanceCopy.loading
     }
 
-    /// The tone of the switch advice's glow and arrow: red while Claude Code's own 5-hour window is full.
-    var adviceTone: GlanceTone {
-        let full = orgs.first { $0.id == claudeCodeOrg }.flatMap { glance(for: $0)?.session.used }.map { $0 >= 100 } ?? false
-        return full ? .red : .amber
-    }
-
     /// The org's 5-hour window and week at a glance; nil when it has never been read.
     func glance(for org: Org) -> Glance? {
         latest[org.id].map { Glance.make($0, history: history, now: now, thresholds: settings.thresholds) }
@@ -136,17 +128,6 @@ final class AppModel: ObservableObject {
         latest[org.id].map { !$0.isFresh(now: now) } ?? false
     }
 
-
-    /// The first day of the org's current week that Tidemark has a reading for (0 = the week's first day),
-    /// or nil when it has read since the week began: the ring draws earlier days as track (S1.6).
-    func firstReadDay(for org: Org) -> Int? {
-        guard let reset = latest[org.id]?.weekResetsAt else { return nil }
-        let start = reset.addingTimeInterval(-Pace.window)
-        guard let first = history.filter({ $0.org == org.id && $0.weekResetsAt == reset }).map(\.time).min() else { return nil }
-        let day = Int(first.timeIntervalSince(start) / 86_400)
-        // A reading within the first hour or so of the week counts as the whole week.
-        return first.timeIntervalSince(start) < 3600 || day <= 0 ? nil : min(day, 6)
-    }
 
     /// The note beside a limit's bar, in the current look.
     func glanceNote(_ limit: GlanceLimit) -> String {

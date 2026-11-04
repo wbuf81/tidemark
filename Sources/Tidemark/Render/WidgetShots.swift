@@ -5,7 +5,7 @@ import TidemarkCore
 /// The widget and the vertical strip, in every state.
 enum WidgetShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`, `*-week-style`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. Claude Code's status stays at the start only when plan limits are off. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); `*-week-style` shots use Tide: Over the week.")
+        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. Claude Code's status stays at the start only when plan limits are off. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); ")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -56,9 +56,6 @@ enum WidgetShots: ShotProvider {
             widget("two-plans-no-week", "The same without a week calendar: identical to two-plans now (the bar has no week band)") { stage.mock([.personal, .harbor], mood: .thinking) },
             widget("two-plans-week-off", "Show the week turned off: identical to two-plans now (the bar has no week band)") {
                 let m = stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek()); m.settings.showWeekBand = false; return m
-            },
-            widget("two-plans-week-style", "Tide set to Over the week: no effect on the bar now (the water card always shows the level); two cards, wider widget", width: 620) {
-                let m = stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek()); m.settings.tideStyle = .week; return m
             },
             widget("narrow-badge", "Your width (248 points): two water cards 120 points wide, the round 12 target; compare with the mockup", width: 248) {
                 stage.mock([.personal, .harbor], mood: .permission)
@@ -158,9 +155,6 @@ enum WidgetShots: ShotProvider {
             },
             strip("wide", "Two plans, wide: names, both percentages with bars, the one note that says which limit it means", width: 112) {
                 stage.mock([.personal, .harbor], mood: .thinking)
-            },
-            strip("wide-week-style", "Narrow slots stacked, Tide set to Over the week", width: 112) {
-                let m = stage.mock([.personal, .harbor], mood: .thinking); m.settings.tideStyle = .week; return m
             },
             strip("advice-narrow", "Switch advice atop the narrow strip: the arrow", width: 64) { stage.mock([.personalBusy, .harbor], mood: .tool) },
             strip("advice-wide", "Switch advice atop the wide strip: the arrow and the plan to move to", width: 112) {
@@ -268,14 +262,14 @@ enum WidgetShots: ShotProvider {
 
             """
         let surfaces: [(String, String, WidgetMenuModel.Surface)] = [
-            ("The horizontal widget, plan limits on", "water cards: Big number and Water shows (the cards ignore Tide)", .bar(limitsOff: false)),
-            ("The horizontal widget, plan limits off", "Claude Code's status and the week band: Show the week (checked while the band shows)", .bar(limitsOff: true)),
-            ("The side strip, plan limits on", "tides: Tide", .strip(limitsOff: false)),
+            ("The horizontal widget, plan limits on", "water cards: Big number and Water shows", .bar(limitsOff: false)),
+            ("The horizontal widget, plan limits off", "Claude Code's status card and the week card: Show the week (checked while the week card shows)", .bar(limitsOff: true)),
+            ("The side strip, plan limits on", "the same water cards, stacked: Big number and Water shows", .strip(limitsOff: false)),
             ("The side strip, plan limits off", "the same as the horizontal widget with plan limits off", .strip(limitsOff: true)),
-            ("The notch", "Tide; no week band to show or hide", .notch),
+            ("The notch", "the same water cards on black: Big number and Water shows; no week card to show or hide", .notch),
         ]
         for (name, why, surface) in surfaces {
-            let all = WidgetMenuModel.entries(signedIn: false, calendar: true, tide: .level, showWeek: true, surface: surface)
+            let all = WidgetMenuModel.entries(signedIn: false, calendar: true, showWeek: true, surface: surface)
             text += "\n### \(name)\n\n\(why.prefix(1).uppercased() + why.dropFirst()).\n\n"
             for item in all {
                 guard let title = item.title else { text += "- —\n"; continue }

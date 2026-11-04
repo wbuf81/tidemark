@@ -72,8 +72,9 @@ import Testing
     @Test func stripSizes() {
         #expect(WidgetSizing.clampStrip(40) == 56)
         #expect(WidgetSizing.clampStrip(200) == 150)
-        #expect(WidgetSizing.stripSize(width: 91) == .narrow)
-        #expect(WidgetSizing.stripSize(width: 92) == .wide)
+        // Wide from where the water card stops being compact.
+        #expect(WidgetSizing.stripSize(width: 99) == .narrow)
+        #expect(WidgetSizing.stripSize(width: 100) == .wide)
     }
 
     @Test func releaseSavesWhatTheDragEndedOn() {

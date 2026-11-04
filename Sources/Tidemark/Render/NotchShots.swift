@@ -77,11 +77,11 @@ struct NotchTile: View {
         self.model = model
         self.open = open
         let settings = model.settings
-        let orgs = model.orgs.count, advice = model.advice != nil
+        let orgs = model.orgs.count
         let restWidth = NotchSizing.clampRest(settings.notchWidth, orgs: orgs)
-        width = open ? NotchSizing.openWidth(orgs: orgs, size: settings.notchOpensTo, advice: advice, restWidth: restWidth,
-                                             status: model.leftStatusMood)
-                     : restWidth
+        width = !open ? restWidth
+            : model.limitsOff ? NotchSizing.openWidth(limitsOff: true, weekCard: model.showsWeekCard, restWidth: restWidth)
+            : NotchSizing.openWidth(orgs: orgs, size: settings.notchOpensTo, restWidth: restWidth)
         height = open ? NotchSizing.openHeight : NotchSizing.restHeight
         state.open = open
         state.look = settings.notchLook
@@ -89,7 +89,6 @@ struct NotchTile: View {
         state.glassSize = CGSize(width: width, height: height)
         state.trailingInset = settings.notchLook == .island ? NotchPlacement.shadowMargin : 0
         state.edgeInset = state.trailingInset
-        state.restWidth = restWidth
     }
 
     var body: some View {

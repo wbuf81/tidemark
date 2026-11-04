@@ -209,12 +209,13 @@ final class NotchController {
         let tile = UserDefaults(suiteName: "com.apple.dock")?.object(forKey: "tilesize") as? Double
         let k = CGFloat(DockFit.contentScale(screen: screen.frame, visible: screen.visibleFrame, tileSize: tile)
                         * settings.sizeScale * pinchFactor)
-        let orgs = model.orgs.count, advice = model.advice != nil
+        let orgs = model.orgs.count
         let restWidth = NotchSizing.clampRest(resizing?.width ?? settings.notchWidth, orgs: orgs)
+        let openWidth = model.limitsOff
+            ? NotchSizing.openWidth(limitsOff: true, weekCard: model.showsWeekCard, restWidth: restWidth)
+            : NotchSizing.openWidth(orgs: orgs, size: settings.notchOpensTo, restWidth: restWidth)
         let size = state.open
-            ? CGSize(width: NotchSizing.openWidth(orgs: orgs, size: settings.notchOpensTo, advice: advice,
-                                                  restWidth: restWidth, status: model.leftStatusMood) * k,
-                     height: NotchSizing.openHeight * k)
+            ? CGSize(width: openWidth * k, height: NotchSizing.openHeight * k)
             : CGSize(width: restWidth * k, height: NotchSizing.restHeight * k)
         let frames = NotchPlacement.frames(size: size, place: settings.notchPlace, look: settings.notchLook,
                                            screen: screen.frame, visible: screen.visibleFrame, scale: Double(k))
@@ -233,7 +234,6 @@ final class NotchController {
         if state.trailingInset != inset { state.trailingInset = inset }
         if state.edgeInset != inset { state.edgeInset = inset }
         if state.k != k { state.k = k }
-        if state.restWidth != restWidth { state.restWidth = restWidth }
 
         if moves {
             lastTarget = frames.window

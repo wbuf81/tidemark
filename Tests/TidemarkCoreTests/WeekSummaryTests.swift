@@ -46,6 +46,39 @@ import Testing
         #expect(summary.isStale(now: designNow))   // never said when it was written
     }
 
+    /// The limits-off week card: each day a small water column, today's crest brighter, days to come a faint dash.
+    @Test func dayColumnsAreWaterForPastDaysAndADashForDaysToCome() throws {
+        let summary = try decode(Self.sample)
+        let columns = summary.columns(now: designNow, calendar: newYork)
+        #expect(columns.count == 7)
+        #expect(columns.map(\.hasWater) == [true, true, false, false, false, false, false])
+        #expect(columns.map(\.isToday) == [false, true, false, false, false, false, false])
+        #expect(columns.map(\.isFuture) == [false, false, true, true, true, true, true])
+        // Levels are shares of the busiest day.
+        #expect(columns.prefix(2).map { ($0.level * 100).rounded() } == [62, 100])
+    }
+
+    @Test func aPastDayWithNoTimeIsADashToo() throws {
+        let summary = try decode(Self.sample)
+        // Wednesday, the third day, is today and has no time yet: a dash, but still today.
+        let columns = summary.columns(now: local(2026, 10, 7, 9), calendar: newYork)
+        #expect(columns[2].isToday && !columns[2].hasWater && !columns[2].isFuture)
+        #expect(columns[1].hasWater && !columns[1].isToday)
+    }
+
+    @Test func aFinishedWeekHasNoTodayAndNoFuture() throws {
+        let summary = try decode(Self.sample)
+        let columns = summary.columns(now: local(2026, 10, 20, 9), calendar: newYork)
+        #expect(columns.allSatisfy { !$0.isToday && !$0.isFuture })
+        #expect(columns.map(\.hasWater) == [true, true, false, false, false, false, false])
+    }
+
+    @Test func aWeekThatHasNotStartedIsAllDashes() throws {
+        let summary = try decode(Self.sample)
+        let columns = summary.columns(now: local(2026, 10, 1, 9), calendar: newYork)
+        #expect(columns.count == 7 && columns.allSatisfy { $0.isFuture && !$0.hasWater && !$0.isToday })
+    }
+
     @Test func hoursText() {
         #expect(WeekSummary.shortHours(0) == "0m")
         #expect(WeekSummary.shortHours(45 * 60) == "45m")

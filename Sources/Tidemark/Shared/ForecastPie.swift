@@ -25,7 +25,7 @@ struct ForecastPie: View {
         let seg = 360.0 / 7, gap = 5.0
         ZStack {
             Canvas { ctx, _ in
-                func arc(_ a0: Double, _ a1: Double) -> Path { WeekRing.arc(c: c, r: r, from: a0, to: a1) }
+                func arc(_ a0: Double, _ a1: Double) -> Path { Self.arc(c: c, r: r, from: a0, to: a1) }
                 func solid(_ a0: Double, _ a1: Double, _ color: Color) {
                     ctx.stroke(arc(a0, a1), with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .butt))
                 }
@@ -61,7 +61,7 @@ struct ForecastPie: View {
                 ctx.stroke(tick, with: .color(p.fg), lineWidth: 1.6)
                 func dot(_ point: WeekPie.Point, _ color: Color) {
                     let a = Double(point.day) * seg + gap / 2 + (seg - gap) * min(max(point.fraction, 0), 1)
-                    let at = WeekRing.point(c: c, r: r, deg: a), d = w * 0.62
+                    let at = Self.point(c: c, r: r, deg: a), d = w * 0.62
                     let rect = CGRect(x: at.x - d, y: at.y - d, width: d * 2, height: d * 2)
                     ctx.fill(Path(ellipseIn: rect), with: .color(color))
                     ctx.stroke(Path(ellipseIn: rect), with: .color(p.sky2), lineWidth: 1.5)
@@ -79,5 +79,15 @@ struct ForecastPie: View {
         .frame(width: size, height: size)
         .opacity(isOld ? 0.55 : 1)
         .accessibilityHidden(true)
+    }
+
+    /// Degrees clockwise from twelve o'clock.
+    static func point(c: CGFloat, r: CGFloat, deg: Double) -> CGPoint {
+        let a = (deg - 90) * .pi / 180
+        return CGPoint(x: c + r * CGFloat(cos(a)), y: c + r * CGFloat(sin(a)))
+    }
+
+    static func arc(c: CGFloat, r: CGFloat, from a0: Double, to a1: Double) -> Path {
+        Path { $0.addRelativeArc(center: CGPoint(x: c, y: c), radius: r, startAngle: .degrees(a0 - 90), delta: .degrees(a1 - a0)) }
     }
 }

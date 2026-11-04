@@ -56,6 +56,9 @@ public enum WaterLayout {
         return Fit(bottomRow: false, rightReset: false, otherLine: true, bigSize: 20)
     }
 
+    /// The details card's header: the full card at the 5 hours' 40 pt number, nothing dropped (it is 132 pt tall).
+    public static let headerFit = Fit(bottomRow: true, rightReset: true, otherLine: true, bigSize: 40)
+
     /// How far the front wave's crest and trough sit past the surface at full, so 100% reaches the top edge at
     /// every point of the wave (the card's rounded shape clips what rises above it).
     public static let fullBleed = 4.0
@@ -77,8 +80,12 @@ public enum WaterLayout {
     /// The label before a limit's percent.
     public static func label(_ limit: WidgetLimit) -> String { limit == .fiveHours ? "5h" : "7d" }
 
-    /// Three digits ("100%") leave the right block no room for a time with its day.
-    public static func dayOnly(bigPercent: Int) -> Bool { bigPercent >= 100 }
+    /// Three digits ("100%") leave the right block no room for a time with its day; the side strip's cards are narrow
+    /// enough that the week's reset is always the day alone.
+    public static func dayOnly(bigPercent: Int, strip: Bool = false) -> Bool { strip || bigPercent >= 100 }
+
+    /// A strip card's height: the full card's 82 pt, or the compact card's 74.
+    public static func stripCardHeight(compact: Bool) -> Double { compact ? 74 : 82 }
 
     /// The big number reads "Out" when it is the 5 hours and the week is out (nothing to count down).
     public static func bigReadsOut(big: WidgetLimit, weekOut: Bool) -> Bool { big == .fiveHours && weekOut }

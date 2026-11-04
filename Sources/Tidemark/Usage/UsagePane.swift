@@ -35,7 +35,7 @@ struct UsagePane: View {
             UsageContent(model: model, actions: actions, chosen: chosen)
                 .padding(24)
         }
-        .background { TideSky(.page).ignoresSafeArea() }
+        .background { TideSky().ignoresSafeArea() }
         .onAppear { adopt(selectedPlan) }
         .onChange(of: selectedPlan) { _, plan in adopt(plan) }
         .onReceive(chosen.$org) { org in

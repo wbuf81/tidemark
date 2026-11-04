@@ -30,14 +30,18 @@ struct WaterPalette {
     static func `for`(_ scheme: ColorScheme) -> WaterPalette { scheme == .dark ? .dark : .light }
 }
 
-/// The card's face: a rounded tile with its border and a 1 pt highlight along the top. Corner radius 16 at size 1.
+/// The card's face: a rounded tile with its border and a 1 pt highlight along the top. Corner radius 16 at size 1
+/// (22 for the details card's own face).
 struct WaterFace: View {
     let k: CGFloat
+    var radius: CGFloat = 16
+    /// Draw in the dark face whatever the theme is (the notch is always black).
+    var dark = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let p = WaterPalette.for(scheme)
-        let shape = RoundedRectangle(cornerRadius: 16 * k, style: .continuous)
+        let p = WaterPalette.for(dark ? .dark : scheme)
+        let shape = RoundedRectangle(cornerRadius: radius * k, style: .continuous)
         shape.fill(LinearGradient(colors: [p.faceTop, p.faceBottom], startPoint: .top, endPoint: .bottom))
             .overlay(shape.strokeBorder(LinearGradient(colors: [p.highlight, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)),
                                         lineWidth: 1).padding(1))
@@ -189,6 +193,11 @@ struct WaterState: Equatable {
     }
 
     func leave(plan: String) { WaterMemory.hidden[plan] = Date() }
+}
+
+extension Notification.Name {
+    /// Asks every motion gate to look at its window again (the widget or the notch was shown or hidden).
+    static let tideWavesRecheck = Notification.Name("TidemarkTideWavesRecheck")
 }
 
 /// Whether the windows holding the cards are on screen: the drift stops when they are hidden or covered, the
@@ -453,13 +462,80 @@ struct WaterInk {
     static let white = WaterInk(fg: .white, dim: .white.opacity(0.88), red: .white, wet: true)
 }
 
+/// Everything one water card reads, as plain values: the widget's bar, strip and open notch make it from the model,
+/// the details card from its own reading, so one card draws them all.
+struct WaterCardData {
+    var id: String
+    var name: String
+    /// Nil when the plan has never been read.
+    var glance: Glance?
+    var state: PlanState?
+    var old: Bool
+    /// Claude Code is working on this plan right now (before the setting that turns the bubbles off).
+    var working: Bool
+    /// The week's reset, and the 5 hours' note ("↺ 4:20pm").
+    var weekReset: Date?
+    var fiveNote: String
+    var now: Date
+    var formatting: Formatting
+    /// Why the plan could not be read, for a card without a reading.
+    var problem: RefreshProblem?
+    /// The card as one sentence, for VoiceOver and the tooltip.
+    var label: String
+}
+
+/// The two choices from the right-click menu and the bubbles switch, as the cards read them.
+struct WaterChoices: Equatable {
+    var big: WidgetLimit
+    var shows: WidgetLimit
+    var bubbles: Bool
+}
+
+extension AppModel {
+    var waterChoices: WaterChoices {
+        WaterChoices(big: settings.bigNumber, shows: settings.waterShows, bubbles: settings.bubblesWhileWorking)
+    }
+
+    func waterData(for org: Org) -> WaterCardData {
+        let glance = glance(for: org)
+        return WaterCardData(
+            id: org.id, name: org.name, glance: glance, state: state(for: org), old: isOld(org),
+            working: glance != nil && inUse(for: org),
+            weekReset: latest[org.id]?.adjusted(to: now).weekResetsAt, fiveNote: glance.map { glanceNote($0.session) } ?? "",
+            now: now, formatting: formatting, problem: orgProblems[org.id],
+            label: summary(for: org) + (codeMood(for: org).map { " Claude Code: \($0.word)." } ?? ""))
+    }
+}
+
+/// How one card is set: the bar's, the strip's (the week's reset is the day alone) or the details card's header
+/// (no face or corners of its own, bigger type). Sizes are points at text size 1.
+struct WaterCardStyle {
+    var radius = 16.0
+    var face = true
+    var nameSize = 11.0, nameWeight = Font.Weight.medium, nameRow = 14.0, nameGap = 2.0
+    var percentSize = 11.0
+    var smallSize = 10.0, smallLine = 11.0, rowGap = 1.0
+    var padTop = 7.0, padLeading = 11.0, padTrailing = 9.0
+    var weekResetDayOnly = false
+    /// The face is always the dark one (the notch).
+    var darkFace = false
+
+    static let bar = WaterCardStyle()
+    static let strip = WaterCardStyle(weekResetDayOnly: true)
+    static let notch = WaterCardStyle(darkFace: true)
+    static let header = WaterCardStyle(radius: 0, face: false, nameSize: 13, nameWeight: .semibold, nameRow: 18, nameGap: 6, percentSize: 18,
+                                       smallSize: 11.5, smallLine: 14, rowGap: 5, padTop: 15, padLeading: 16, padTrailing: 16)
+}
+
 /// One plan as a card: its name, the big number (the 5 hours or the week, by the setting), the other limit small
 /// beside it and the water behind the words, its level the week's or the 5 hours' (by the setting) over the whole
 /// card. Words the water covers turn white. Claude Code working on the plan sets the water moving (drift, rays,
-/// bubbles); a new reading counts the number, springs the level and sloshes the waves once. Clicking opens its details.
+/// bubbles); a new reading counts the number, springs the level and sloshes the waves once. With `open` set,
+/// clicking it opens its details.
 struct WaterCardView: View {
-    @ObservedObject var model: AppModel
-    let org: Org
+    let data: WaterCardData
+    let choices: WaterChoices
+    var style = WaterCardStyle.bar
     /// The card's width in points at text size 1, and the fit every card in the row shares.
     let width: CGFloat
     let fit: WaterLayout.Fit
@@ -467,24 +543,24 @@ struct WaterCardView: View {
     let k: CGFloat
     /// The window is on screen (see `MotionGate`).
     let windowRuns: Bool
-    let open: (CGRect) -> Void
+    var open: ((CGRect) -> Void)? = nil
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
-    @Environment(\.showsInUse) private var showsInUse
     @StateObject private var frame = ScreenFrameBox()
     @StateObject private var driver = WaterDriver()
 
     private func whole(_ limit: GlanceLimit?) -> Double { Double(Int((limit?.used ?? 0).rounded())) }
 
+    private var palette: WaterPalette { WaterPalette.for(style.darkFace ? .dark : scheme) }
+
     var body: some View {
-        let glance = model.glance(for: org)
-        let old = model.isOld(org)
-        let big = model.settings.bigNumber
-        let level = WaterLayout.waterLevel(shows: model.settings.waterShows, five: whole(glance?.session), week: whole(glance?.week))
-        let bigUsed = big == .week ? whole(glance?.week) : whole(glance?.session)
-        let inUse = glance != nil && model.inUse(for: org) && model.settings.effectStyle != .off && showsInUse
+        let glance = data.glance
+        let old = data.old
+        let level = WaterLayout.waterLevel(shows: choices.shows, five: whole(glance?.session), week: whole(glance?.week))
+        let bigUsed = choices.big == .week ? whole(glance?.week) : whole(glance?.session)
+        let inUse = glance != nil && data.working && choices.bubbles
         let animates = !reduceMotion && renderStyle == .live && !old
         let inputs = WaterDriver.Inputs(hasReading: glance != nil, used: level, big: bigUsed, wants: inUse && windowRuns, animates: animates)
         let state = animates ? driver.state : nil
@@ -502,23 +578,19 @@ struct WaterCardView: View {
         }
         .frame(width: width * k)
         .frame(maxHeight: .infinity)
-        .background { if renderStyle == .live { ScreenFrameReader(box: frame) } }
-        .onAppear { driver.update(inputs, plan: org.id) }
-        .onChange(of: inputs) { _, new in driver.update(new, plan: org.id) }
-        .onDisappear { driver.leave(plan: org.id) }
-        .orgButton(label) { open(frame.screenRect) }
-    }
-
-    private var label: String {
-        model.summary(for: org) + (model.codeMood(for: org).map { " Claude Code: \($0.word)." } ?? "")
+        .background { if renderStyle == .live, open != nil { ScreenFrameReader(box: frame) } }
+        .onAppear { driver.update(inputs, plan: data.id) }
+        .onChange(of: inputs) { _, new in driver.update(new, plan: data.id) }
+        .onDisappear { driver.leave(plan: data.id) }
+        .modifier(OpensDetails(label: data.label, open: open.map { open in { open(frame.screenRect) } }))
     }
 
     private func card(_ glance: Glance?, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?) -> some View {
-        let p = WaterPalette.for(scheme)
-        let shape = RoundedRectangle(cornerRadius: 16 * k, style: .continuous)
+        let p = palette
+        let shape = RoundedRectangle(cornerRadius: style.radius * k, style: .continuous)
         return GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                WaterFace(k: k)
+                if style.face { WaterFace(k: k, radius: CGFloat(style.radius), dark: style.darkFace) }
                 if let glance {
                     let spec = spec(height: geo.size.height / k, old: old, level: level, inUse: inUse, state: state, now: now, p: p)
                     Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
@@ -542,9 +614,9 @@ struct WaterCardView: View {
     }
 
     private func spec(height: CGFloat, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> WaterSpec {
-        let tone = model.state(for: org)
+        let tone = data.state
         return WaterSpec(
-            plan: org.id, width: width, height: height,
+            plan: data.id, width: width, height: height,
             level: state.map { $0.level(at: now) } ?? level, old: old, palette: p,
             glow: tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
             sloshMultiplier: state.map { $0.slosh(at: now) } ?? 1,
@@ -553,13 +625,13 @@ struct WaterCardView: View {
             bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) })
     }
 
-    private func nameRow(_ state: PlanState?, old: Bool, ink: WaterInk) -> some View {
+    private func nameRow(old: Bool, ink: WaterInk) -> some View {
         HStack(spacing: 5 * k) {
-            StateShape(state, hollow: old, size: 8 * k)
-            Text(WaterLayout.nameInitialOnly(cardWidth: Double(width)) ? String(org.name.prefix(1)) : org.name)
-                .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(ink.dim).lineLimit(1).truncationMode(.tail)
+            StateShape(data.state, hollow: old, size: (style.face ? 8 : 9) * k)
+            Text(WaterLayout.nameInitialOnly(cardWidth: Double(width)) ? String(data.name.prefix(1)) : data.name)
+                .font(.system(size: style.nameSize * k, weight: style.nameWeight)).foregroundStyle(ink.dim).lineLimit(1).truncationMode(.tail)
         }
-        .frame(height: 14 * k)
+        .frame(height: style.nameRow * k)
     }
 
     /// A limit's percent without its sign ("34"), or its dash.
@@ -571,13 +643,12 @@ struct WaterCardView: View {
     /// All the card's words in one ink: the same layout both times, so the two copies line up.
     private func words(_ glance: Glance, old: Bool, ink: WaterInk, state: WaterState?, now: Date?) -> some View {
         let weekOut = (glance.week.used ?? 0) >= 100
-        let bigLimit = model.settings.bigNumber
+        let bigLimit = choices.big
         let big = bigLimit == .week ? glance.week : glance.session
         let small = bigLimit == .week ? glance.session : glance.week
         let readsOut = WaterLayout.bigReadsOut(big: bigLimit, weekOut: weekOut)
-        let reading = model.latest[org.id]?.adjusted(to: model.now)
-        let dayOnly = !readsOut && WaterLayout.dayOnly(bigPercent: Int((big.used ?? 0).rounded()))
-        let fiveNote = model.glanceNote(glance.session)
+        let dayOnly = !readsOut && WaterLayout.dayOnly(bigPercent: Int((big.used ?? 0).rounded()), strip: style.weekResetDayOnly)
+        let fiveNote = data.fiveNote
         // Red ink is the 5 hours' alone, and not once the week is out (the card says so already).
         func inkFor(_ limit: GlanceLimit) -> Color {
             old ? ink.dim : (limit.tone == .red && !weekOut && limit.cells == 5 ? ink.red : ink.fg)
@@ -588,49 +659,50 @@ struct WaterCardView: View {
         let bigView = readsOut
             ? Text(bigText).font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? ink.dim : ink.fg)
             : Text(bigText).font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? ink.dim : inkFor(big))
-                + Text("%").font(.system(size: 11 * k, weight: .regular)).foregroundColor(ink.dim)
+                + Text("%").font(.system(size: style.percentSize * k, weight: .regular)).foregroundColor(ink.dim)
+        let lineHeight = style.smallLine * k
         let content = VStack(alignment: .leading, spacing: 0) {
-            nameRow(model.state(for: org), old: old, ink: ink)
-            Spacer().frame(height: 2 * k)
+            nameRow(old: old, ink: ink)
+            Spacer().frame(height: style.nameGap * k)
             HStack(alignment: .bottom, spacing: 4 * k) {
                 bigView.monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                     .frame(height: fit.bigSize * k, alignment: .bottom)
                 if !compact {
                     Spacer(minLength: 2 * k)
                     VStack(alignment: .trailing, spacing: 0) {
-                        smallLine.frame(height: 11 * k)
+                        smallLine.frame(height: lineHeight)
                         if fit.rightReset,
-                           let line = WaterLayout.rightReset(big: bigLimit, fiveNote: fiveNote, weekReset: reading?.weekResetsAt,
-                                                             now: model.now, formatting: model.formatting, dayOnly: dayOnly) {
-                            Text(line).foregroundStyle(ink.dim).frame(height: 11 * k)
+                           let line = WaterLayout.rightReset(big: bigLimit, fiveNote: fiveNote, weekReset: data.weekReset,
+                                                             now: data.now, formatting: data.formatting, dayOnly: dayOnly) {
+                            Text(line).foregroundStyle(ink.dim).frame(height: lineHeight)
                         }
                     }
-                    .font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.system(size: style.smallSize * k)).lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.bottom, 1 * k)
                 }
             }
             if compact, fit.otherLine {
-                Spacer().frame(height: 1 * k)
-                smallLine.font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
+                Spacer().frame(height: style.rowGap * k)
+                smallLine.font(.system(size: style.smallSize * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: lineHeight)
             }
             if !compact, fit.bottomRow,
-               let line = WaterLayout.bottomRow(big: bigLimit, weekOut: weekOut, fiveNote: fiveNote, weekReset: reading?.weekResetsAt,
-                                                now: model.now, formatting: model.formatting) {
-                Spacer().frame(height: 1 * k)
-                Text(line).font(.system(size: 10 * k)).foregroundStyle(ink.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
+               let line = WaterLayout.bottomRow(big: bigLimit, weekOut: weekOut, fiveNote: fiveNote, weekReset: data.weekReset,
+                                                now: data.now, formatting: data.formatting) {
+                Spacer().frame(height: style.rowGap * k)
+                Text(line).font(.system(size: style.smallSize * k)).foregroundStyle(ink.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: lineHeight)
             }
         }
         .monospacedDigit()
-        .padding(.top, 7 * k).padding(.leading, 11 * k).padding(.trailing, 9 * k)
+        .padding(.top, style.padTop * k).padding(.leading, style.padLeading * k).padding(.trailing, style.padTrailing * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         return content.shadow(color: ink.wet ? hx(0x0A1E5A, 0.35) : .clear, radius: 1 * k, x: 0, y: 1 * k)
     }
 
     private func missing(old: Bool, p: WaterPalette) -> some View {
-        let problem = model.orgProblems[org.id]
+        let problem = data.problem
         let ink = WaterInk.dry(p)
         return VStack(alignment: .leading, spacing: 2 * k) {
-            nameRow(model.state(for: org), old: old, ink: ink)
+            nameRow(old: old, ink: ink)
             Text(problem == nil ? "No reading yet" : "Couldn’t read").font(.system(size: 11 * k, weight: .semibold))
                 .foregroundStyle(p.fg).lineLimit(1)
             if let problem, !compact {
@@ -638,7 +710,22 @@ struct WaterCardView: View {
                 Text(text.prefix(1).uppercased() + text.dropFirst()).font(.system(size: 10 * k)).foregroundStyle(p.dim).lineLimit(2)
             }
         }
-        .padding(.top, 7 * k).padding(.leading, 11 * k).padding(.trailing, 9 * k)
+        .padding(.top, style.padTop * k).padding(.leading, style.padLeading * k).padding(.trailing, style.padTrailing * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Makes a card one button to VoiceOver (its sentence also the tooltip) when it opens something; a card that does
+/// not (the details card's header) is read as its sentence alone.
+private struct OpensDetails: ViewModifier {
+    let label: String
+    let open: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let open {
+            content.orgButton(label, open: open)
+        } else {
+            content.accessibilityElement(children: .ignore).accessibilityLabel(label)
+        }
     }
 }

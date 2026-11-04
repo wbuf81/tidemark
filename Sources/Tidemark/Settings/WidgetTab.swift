@@ -1,7 +1,7 @@
 import SwiftUI
 import TidemarkCore
 
-/// Widget: where the widget or the notch sits and how big it is, and the in-use effect.
+/// Widget: where the widget or the notch sits and how big it is, the water cards' choices, and the bubbles.
 struct WidgetTab: View {
     @ObservedObject var hub: SettingsHub
     @ObservedObject var settings: Settings
@@ -26,22 +26,8 @@ struct WidgetTab: View {
             Section("Display") {
                 if settings.displayMode == .notch { notch } else { widget }
             }
-            if settings.displayMode != .notch {
-                Section("In use") {
-                    if model.vertical {
-                        Picker("In-use effect", selection: $settings.effectStyle) {
-                            ForEach(EffectStyle.allCases, id: \.self) { Text(WidgetView.title($0)).tag($0) }
-                        }
-                        Picker("Amount", selection: $settings.effectAmount) {
-                            ForEach(EffectAmount.allCases, id: \.self) { Text(WidgetView.title($0)).tag($0) }
-                        }
-                    } else {
-                        // The water cards only have bubbles: no Sparks, Flow or Shimmer, and no amount.
-                        Toggle("Bubbles while Claude Code works", isOn: Binding(
-                            get: { settings.effectStyle != .off },
-                            set: { settings.effectStyle = $0 ? settings.lastEffectStyle : .off }))
-                    }
-                }
+            Section("In use") {
+                Toggle("Bubbles while Claude Code works", isOn: $settings.bubblesWhileWorking)
             }
         }
         .formStyle(.grouped)
@@ -61,7 +47,7 @@ struct WidgetTab: View {
             ForEach(Self.notchSizes, id: \.0) { Text($0.1).tag($0.0) }
         }
         Toggle("Status rim", isOn: $settings.notchRim)
-        tidePicker(note: "Or right-click the notch")
+        if !model.limitsOff { limitChoices }
         textSizePicker
     }
 
@@ -79,26 +65,11 @@ struct WidgetTab: View {
                 if let fitted = fittedWidth { Caption("Fitted to \(Int(fitted)) pt beside the Dock") }
             }
         }
-        if model.vertical {
-            // The strip keeps its tides and its week band.
-            tidePicker(note: "Or right-click the widget")
-            showWeekToggle
-        } else if model.limitsOff {
-            // Plan limits off: the bar is Claude Code's status and the week band.
+        if model.limitsOff {
+            // Plan limits off: Claude Code's status card and the week card.
             showWeekToggle
         } else {
-            VStack(alignment: .leading, spacing: 4) {
-                Picker("Big number", selection: $settings.bigNumber) {
-                    ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Caption("The other limit sits small beside it. Or right-click the widget")
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Picker("Water shows", selection: $settings.waterShows) {
-                    ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Caption("Or right-click the widget")
-            }
+            limitChoices
         }
         textSizePicker
         // Fitting and measuring only apply to the horizontal widget.
@@ -129,12 +100,19 @@ struct WidgetTab: View {
         }
     }
 
-    private func tidePicker(note: String) -> some View {
+    /// The water cards' two choices, on the bar, the strip and the notch alike.
+    @ViewBuilder private var limitChoices: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Picker("Tide", selection: $settings.tideStyle) {
-                ForEach(TideStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+            Picker("Big number", selection: $settings.bigNumber) {
+                ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            Caption(note)
+            Caption("The other limit sits small beside it. Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Water shows", selection: $settings.waterShows) {
+                ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            Caption("Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
         }
     }
 

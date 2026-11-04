@@ -34,7 +34,6 @@ enum Palette {
     /// The notch is always black, so its colours don't follow the appearance.
     static let notchBright = fixed(0xF5F5F5)
     static let notchDim = fixed(0xA3A3A3)
-    static let notchTrack = fixed(0x4A4A4A)
 
     /// Hatching while locked until the reset (the usage batch retunes it).
     static let lockedStripe = dynamic(0xF1B5AE, 0x5A2A27)

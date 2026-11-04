@@ -2,9 +2,9 @@ import Testing
 @testable import TidemarkCore
 
 @Suite struct WidgetMenuModelTests {
-    private func entries(_ surface: WidgetMenuModel.Surface, signedIn: Bool = true, calendar: Bool = true, tide: TideStyle = .level,
+    private func entries(_ surface: WidgetMenuModel.Surface, signedIn: Bool = true, calendar: Bool = true,
                          showWeek: Bool = true, big: WidgetLimit = .fiveHours, water: WidgetLimit = .week) -> [WidgetMenuModel.Entry] {
-        WidgetMenuModel.entries(signedIn: signedIn, calendar: calendar, tide: tide, showWeek: showWeek, surface: surface,
+        WidgetMenuModel.entries(signedIn: signedIn, calendar: calendar, showWeek: showWeek, surface: surface,
                                 bigNumber: big, waterShows: water)
     }
 
@@ -29,33 +29,31 @@ import Testing
                 ["Refresh now", "Hide for 1 hour", "—", "Settings…", "—", "Quit Tidemark"])
     }
 
-    @Test func theStripKeepsTideWithLimitsOnAndTheBarsWeekItemWithLimitsOff() {
-        #expect(titles(entries(.strip(limitsOff: false))) ==
-                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Tide", "—", "Settings…", "—", "Quit Tidemark"])
+    @Test func theStripWithLimitsOnListsTheBarsChoicesAndWithLimitsOffTheBarsWeekItem() {
+        #expect(titles(entries(.strip(limitsOff: false))) == titles(entries(.bar(limitsOff: false))))
         #expect(titles(entries(.strip(limitsOff: true))) == titles(entries(.bar(limitsOff: true))))
     }
 
-    @Test func theNotchKeepsTideAndHasNoWeekBandToToggle() {
+    @Test func theNotchListsTheWaterCardChoicesAndHasNoWeekBandToToggle() {
         #expect(titles(entries(.notch)) ==
-                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Tide", "—", "Settings…", "—", "Quit Tidemark"])
+                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Big number", "Water shows", "—", "Settings…", "—", "Quit Tidemark"])
     }
 
-    @Test func tideCheckFollowsTheSettingBothWays() {
-        for style in TideStyle.allCases {
-            #expect(checked(entries(.strip(limitsOff: false), tide: style), "Tide") == [style.label])
-            #expect(checked(entries(.notch, tide: style), "Tide") == [style.label])
+    @Test func noMenuOffersTideAnyMore() {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch] {
+            #expect(!titles(entries(surface)).contains("Tide"))
         }
-        let commands = entries(.notch).first { $0.title == "Tide" }?.children.map(\.command)
-        #expect(commands == TideStyle.allCases.map { .setTide($0) })
     }
 
     @Test func limitChoicesAreCheckedSubmenusSettingTheirLimit() {
-        for big in WidgetLimit.allCases {
-            for water in WidgetLimit.allCases {
-                let list = entries(.bar(limitsOff: false), big: big, water: water)
-                #expect(checked(list, "Big number") == [big.label] && checked(list, "Water shows") == [water.label])
-                #expect(list.first { $0.title == "Big number" }?.children.map(\.command) == WidgetLimit.allCases.map { .setBigNumber($0) })
-                #expect(list.first { $0.title == "Water shows" }?.children.map(\.command) == WidgetLimit.allCases.map { .setWaterShows($0) })
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch] {
+            for big in WidgetLimit.allCases {
+                for water in WidgetLimit.allCases {
+                    let list = entries(surface, big: big, water: water)
+                    #expect(checked(list, "Big number") == [big.label] && checked(list, "Water shows") == [water.label])
+                    #expect(list.first { $0.title == "Big number" }?.children.map(\.command) == WidgetLimit.allCases.map { .setBigNumber($0) })
+                    #expect(list.first { $0.title == "Water shows" }?.children.map(\.command) == WidgetLimit.allCases.map { .setWaterShows($0) })
+                }
             }
         }
         let defaults = entries(.bar(limitsOff: false))

@@ -26,7 +26,7 @@ public enum WidgetSizing {
     static let slotS = 70.0, slotM = 150.0, slotL = 165.0, slotXL = 225.0
     public static let stripMin = 56.0
     public static let stripMax = 150.0
-    static let stripWideFrom = 92.0
+    static let stripWideFrom = WaterLayout.compactBelow
     /// The week band at the end of the bar, when a week calendar is set up.
     public static let weekBand = 96.0
 

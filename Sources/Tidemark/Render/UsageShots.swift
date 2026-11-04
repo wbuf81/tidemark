@@ -101,6 +101,6 @@ struct RenderUsageScene: View {
         UsageContent(model: model, actions: .none, chosen: chosen)
             .padding(24)
             .frame(width: width, alignment: .topLeading)
-            .background { TideSky(.page) }
+            .background { TideSky() }
     }
 }

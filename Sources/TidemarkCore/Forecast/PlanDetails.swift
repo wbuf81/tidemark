@@ -1,18 +1,9 @@
 import CoreGraphics
 import Foundation
 
-/// Everything the details card shows for one plan, worked out once: the % left, the sentence and the
-/// locked line, the pie, the week's chart, the pace, the 5-hour window and the busiest hours.
+/// Everything the details card shows for one plan, worked out once: the numbers its water-card header reads, the
+/// verdict and the locked line, the week's chart, the pace and the busiest hours.
 public struct PlanDetails: Equatable, Sendable {
-    public struct FiveHour: Equatable, Sendable {
-        /// % of the 5-hour window used.
-        public var used: Int
-        /// How far through the window we are, 0...100; nil when no window is open.
-        public var now: Double?
-        /// "resets 2:05 PM", or "not started".
-        public var resets: String
-    }
-
     public struct Hour: Equatable, Sendable {
         /// "Tue 4–5 PM"
         public var range: String
@@ -21,22 +12,26 @@ public struct PlanDetails: Equatable, Sendable {
     }
 
     public var state: PlanState
-    /// % of the week left, whole.
-    public var left: Int
     public var verdict: PlanVerdict
-    /// Under the big number: "34 h until empty, if the pace holds" when it runs out, else the verdict's line.
+    /// The plan's two limits at a glance, the 5 hours' note ("↺ 2:02pm") and the week's reset: what the header's water
+    /// card draws.
+    public var glance: Glance
+    public var fiveNote: String
+    public var weekReset: Date?
+    /// "34 h until empty, if the pace holds" when it runs out, else the verdict's line.
     public var sentence: String
     /// "Locked 59 h, back Sun 9 AM" when the week runs out early, "Locked since Mon 6 PM" when it is full.
     public var locked: String?
-    public var pie: WeekPie?
     public var chart: LeftChart?
     public var pace: PaceReading?
-    public var fiveHour: FiveHour
     public var busiest: [Hour]
     /// False before there are two readings in the week: the card says "Not enough readings yet".
     public var hasHistory: Bool
     /// "As of 11:32 AM", for an old reading.
     public var asOf: String?
+
+    /// The short section under the header: the sentence, then the locked line when there is one.
+    public var verdictLines: [String] { [sentence] + (locked.map { [$0] } ?? []) }
 
     /// `reading` should already be adjusted to `now` (`Reading.adjusted(to:)`).
     public static func make(reading r: Reading, history: [Reading], now: Date, formatting: Formatting,
@@ -47,7 +42,6 @@ public struct PlanDetails: Equatable, Sendable {
         let verdict = PlanVerdict.make(reading: r, forecast: forecast, state: state, now: now,
                                        formatting: formatting, thresholds: thresholds)
         let cal = calendar ?? formatting.calendar
-        let pie = WeekPie.make(reading: r, history: history, now: now)
         let chart = LeftChart.make(reading: r, history: history, now: now, calendar: cal)
         let hasHistory = (WeekWindow(reading: r, history: history, until: now)?.points.count ?? 0) >= 2
         let hours = HourlyUse.measuredBusiest(reading: r, history: history, now: now, calendar: cal)
@@ -63,18 +57,13 @@ public struct PlanDetails: Equatable, Sendable {
             locked = "Locked since \(formatting.dayTime(min(since, now), now: now))"
         }
 
-        var five = FiveHour(used: Int(r.session.rounded()), now: nil, resets: "not started")
-        if let end = r.sessionResetsAt, end > now {
-            five.resets = "resets \(formatting.dayTime(end, now: now))"
-            let window = 5 * 3600.0
-            five.now = min(max((window - end.timeIntervalSince(now)) / window, 0), 1) * 100
-        }
+        let glance = Glance.make(r, history: history, now: now, thresholds: thresholds)
+        let fiveNote = Copy.glanceNote(glance.session, now: now, formatting: formatting, capitalized: true)
 
-        let left = Int(max(0, 100 - r.week).rounded())
         let sentence = verdict.untilEmpty ?? verdict.line
 
-        return PlanDetails(state: state, left: left, verdict: verdict, sentence: sentence, locked: locked,
-                           pie: pie, chart: chart, pace: pace, fiveHour: five, busiest: busiest,
+        return PlanDetails(state: state, verdict: verdict, glance: glance, fiveNote: fiveNote, weekReset: r.weekResetsAt,
+                           sentence: sentence, locked: locked, chart: chart, pace: pace, busiest: busiest,
                            hasHistory: hasHistory, asOf: isOld ? UsageCopy.asOfLine(r.time, now: now, formatting: formatting) : nil)
     }
 }
@@ -94,6 +83,9 @@ public enum DetailsAnchor: Equatable, Sendable {
 /// Where the details card goes, from the frame of what was clicked (screen points, origin bottom left).
 public enum DetailsPlacement {
     public static let width: CGFloat = 300
+    /// The water card across the top of the card, and the card's corner radius.
+    public static let headerHeight: CGFloat = 132
+    public static let cornerRadius: CGFloat = 22
     /// Between the card and what it came from.
     public static let gap: CGFloat = 8
     /// Between the card and the screen's edge.

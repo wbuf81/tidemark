@@ -3,101 +3,65 @@ import Foundation
 import Testing
 @testable import TidemarkCore
 
-/// The notch at rest: its width range and what it shows at a width.
+/// The notch at rest (a tiny glass of water and the big number's % per plan) and open (the widget's water cards on black).
 @Suite struct NotchSizingTests {
-    // The status glyph (15 pt and its gap) and the side padding come off before the plans share the rest.
-    @Test func restWidthsBudgetTheGlyph() {
-        #expect(NotchSizing.restRange(orgs: 1) == 87...213)
-        #expect(NotchSizing.restRange(orgs: 2) == 121...373)
-        #expect(NotchSizing.restRange(orgs: 3) == 155...533)
-        #expect(NotchSizing.restRange(orgs: 0) == 87...213)
-        #expect(NotchSizing.clampRest(40, orgs: 2) == 121)
-        #expect(NotchSizing.clampRest(900, orgs: 2) == 373)
-        // 53 pt of padding and glyph, then two slots.
-        #expect(NotchSizing.rest(width: 53 + 2 * 62 - 1, orgs: 2, advice: false) == .rings)
-        #expect(NotchSizing.rest(width: 53 + 2 * 62, orgs: 2, advice: false) == .percents)
-        #expect(NotchSizing.rest(width: 214, orgs: 2, advice: false) == .percents)
-        #expect(NotchSizing.rest(width: 53 + 2 * 98, orgs: 2, advice: false) == .bars)
-        #expect(NotchSizing.rest(width: 53 + 2 * 136, orgs: 2, advice: false) == .numbers)
-        // The switch glyph takes 22 pt first.
-        #expect(NotchSizing.rest(width: 53 + 2 * 98, orgs: 2, advice: true) == .percents)
-        #expect(NotchSizing.rest(width: 53 + 22 + 2 * 98, orgs: 2, advice: true) == .bars)
+    // Side padding, then each plan's slot: the 11 pt glass, its gap and a three-digit %.
+    @Test func restWidthsBudgetTheGlassAndItsPercent() {
+        #expect(NotchSizing.restRange(orgs: 1) == 76...148)
+        #expect(NotchSizing.restRange(orgs: 2) == 124...268)
+        #expect(NotchSizing.restRange(orgs: 3) == 172...388)
+        #expect(NotchSizing.restRange(orgs: 0) == 76...148)
+        #expect(NotchSizing.clampRest(40, orgs: 2) == 124)
+        #expect(NotchSizing.clampRest(900, orgs: 2) == 268)
+        #expect(NotchSizing.clampRest(214, orgs: 2) == 214)
     }
 
-    // S2.6: the widest rest shows the urgent plan's % instead of a dash.
-    @Test func urgentPercentAtWidest() {
-        #expect(NotchSizing.urgentIndex([.fine, .runsOutEarly]) == 1)
-        #expect(NotchSizing.urgentIndex([.out, .runsOutEarly, .fine]) == 0)
-        #expect(NotchSizing.urgentIndex([.fine, .fine]) == 0)
-        #expect(NotchSizing.urgentIndex([.fine, .out, .out]) == 1)
-        #expect(NotchSizing.urgentIndex([]) == nil)
+    @Test func theGlassIs11By15AndItsWaterSitsAtTheLevel() {
+        #expect(NotchTank.width == 11 && NotchTank.height == 15)
+        // The surface is measured from the glass's top, inside its 1.5 pt rim: full at the rim, empty at the floor.
+        #expect(NotchTank.surface(used: 100) == 1.5)
+        #expect(NotchTank.surface(used: 0) == 13.5)
+        #expect(abs(NotchTank.surface(used: 58) - (1.5 + 0.42 * 12)) < 1e-9)
+        #expect(NotchTank.surface(used: 140) == 1.5)
+        #expect(NotchTank.surface(used: -5) == 13.5)
     }
 
-    // S2.5: a plan with no reading yet has no state: the hollow "couldn't read" shape, never amber.
-    @Test func unreadPlanHasNoState() {
-        #expect(NotchSizing.urgentIndex([nil, nil]) == nil)
-        #expect(NotchSizing.urgentIndex([nil, .fine]) == 1)
-        #expect(NotchSizing.urgentIndex([.fine, nil]) == 0)
+    @Test func theNumberBesideTheGlassIsTheBigNumbersLimit() {
+        #expect(NotchTank.text(big: .fiveHours, five: 34.4, week: 58) == "34%")
+        #expect(NotchTank.text(big: .week, five: 34, week: 57.6) == "58%")
+        // The 5 hours count for nothing while the week is out: the card says Out, so does the notch.
+        #expect(NotchTank.text(big: .fiveHours, five: 12, week: 100) == "Out")
+        #expect(NotchTank.text(big: .week, five: 12, week: 100) == "100%")
     }
 
-    @Test func hairlinesShareOneWidth() {
-        #expect(NotchSizing.hairlineWidth >= NotchSizing.continuousBelow)
+    // The open notch is the bar's cards on black: 10 pt of padding, 8 pt between cards, 82 pt tall cards.
+    @Test func theOpenNotchHoldsTheWidgetsWaterCards() {
+        #expect(NotchSizing.openHeight == 102)
+        #expect(NotchSizing.openHeight == WaterLayout.stripCardHeight(compact: false) + 2 * NotchSizing.openPadding)
+        #expect(NotchSizing.openWidth(orgs: 2, size: .m) == 20 + 2 * 120 + 8)
+        #expect(NotchSizing.openWidth(orgs: 2, size: .l) == 20 + 2 * 160 + 8)
+        #expect(NotchSizing.openWidth(orgs: 3, size: .m) == 20 + 3 * 120 + 16)
+        #expect(NotchSizing.openWidth(orgs: 1, size: .m) == 20 + 120)
+        #expect(NotchSizing.openWidth(orgs: 0, size: .m) == 20 + 120)
     }
 
-    @Test func openWidthIsTheWidgetsMOrL() {
-        let m = NotchSizing.openWidth(orgs: 2, size: .m, advice: false)
-        let l = NotchSizing.openWidth(orgs: 2, size: .l, advice: false)
-        #expect(m == 300)
-        #expect(l == 420)
-        // With Claude Code's status slot (56 at M, 66 at L) in front of the cards.
-        #expect(NotchSizing.openWidth(orgs: 2, size: .m, advice: false, status: .tool) == 356)
-        #expect(NotchSizing.openWidth(orgs: 2, size: .l, advice: false, status: .tool) == 486)
-        #expect(WidgetSizing.layout(width: 356, orgs: 2, advice: false, week: false, status: .tool).size == .m)
-        #expect(WidgetSizing.layout(width: 486, orgs: 2, advice: false, week: false, status: .tool).size == .l)
-        #expect(WidgetSizing.layout(width: m, orgs: 2, advice: false).size == .m)
-        #expect(WidgetSizing.layout(width: l, orgs: 2, advice: false).size == .l)
-    }
-
-    // M4: the open notch at its default (Large) shows what the widget does at its default width: the 5-hour line with its
-    // reset time ("↺ 4:20pm") and the week's note with the words ("~20% would go unused"), not the clipped short forms.
-    // The widget's two-plan default leaves each plan a 199 pt slot, so the open notch gives at least that.
-    @Test func theOpenNotchAtLargeKeepsBothResetTimes() {
-        let fmt = Formatting(calendar: newYork, twentyFourHour: false)
-        let widgetRoom = GlanceLayout.noteWidth(size: .l, slot: 199)
-        #expect(NotchSizing.openWidth(orgs: 1, size: .l, advice: false) >= 199)
-        for orgs in 1...3 { for advice in [false, true] where !advice || orgs > 1 {   // advice needs two plans
-            let width = NotchSizing.openWidth(orgs: orgs, size: .l, advice: advice, status: .tool)
-            let layout = WidgetSizing.layout(width: width, orgs: orgs, advice: advice, week: false, status: .tool)
-            #expect(layout.size == .l, "\(orgs) plans, advice \(advice): \(layout.size)")
-            let room = GlanceLayout.noteWidth(size: layout.size, slot: layout.slot)
-            #expect(room >= widgetRoom, "\(orgs) plans, advice \(advice): room \(room)")
-            let g = Glance.make(reading(week: 40, weekResetsAt: local(2026, 10, 9, 4)), history: [], now: designNow)
-            let picked = Copy.fitting(Copy.weekNoteForms(g.week, now: designNow, formatting: fmt), width: room, fontSize: GlanceLayout.noteFontSize(layout.size))
-            #expect(picked.text.contains("would go unused"), "\(picked.text) in \(room)")
-        } }
-    }
-
-    // The open notch shows the widget's tide slots: 86 pt tall, and even at M each plan gets the full form.
-    @Test func theOpenNotchHoldsTideSlots() {
-        #expect(NotchSizing.openHeight == 86)
+    @Test func eachOpenCardGetsTheFullCardAtBothSizes() {
         for size in [NotchOpenSize.m, .l] {
-            let width = NotchSizing.openWidth(orgs: 2, size: size, advice: false)
-            let layout = WidgetSizing.layout(width: width, orgs: 2, advice: false, week: false, status: nil)
-            #expect(TideSlotLayout.form(for: layout.size) == .full, "\(size)")
+            let card = NotchSizing.openCardWidth(size)
+            #expect(!WaterLayout.isCompact(cardWidth: card), "\(size)")
+            #expect(WaterLayout.fit(room: WaterLayout.stripCardHeight(compact: false), compact: false).bottomRow)
         }
     }
 
-    @Test func openWidthMakesRoomForTheSwitchBand() {
-        let m = NotchSizing.openWidth(orgs: 2, size: .m, advice: true)
-        let l = NotchSizing.openWidth(orgs: 2, size: .l, advice: true)
-        #expect(m == 322)
-        #expect(l == 490)
-        let ml = WidgetSizing.layout(width: m, orgs: 2, advice: true)
-        #expect(ml.size == .m)
-        #expect(ml.band == .narrow)
-        let ll = WidgetSizing.layout(width: l, orgs: 2, advice: true)
-        #expect(ll.size == .l)
-        #expect(ll.band == .wide)
+    @Test func plansLimitsOffOpenToTheStatusCardAndTheWeekCard() {
+        #expect(LimitsOffCards.statusWidth == 92 && LimitsOffCards.weekWidth == 148 && LimitsOffCards.height == 82)
+        #expect(NotchSizing.openWidth(limitsOff: true, weekCard: true) == 20 + 92 + 8 + 148)
+        #expect(NotchSizing.openWidth(limitsOff: true, weekCard: false) == 20 + 92)
+    }
+
+    @Test func opensNoNarrowerThanRest() {
+        #expect(NotchSizing.openWidth(orgs: 2, size: .m, restWidth: 320) == 320)
+        #expect(NotchSizing.openWidth(orgs: 2, size: .m, restWidth: 214) == 268)
     }
 }
 
@@ -156,10 +120,5 @@ import Testing
         let rightDock = CGRect(x: 0, y: 0, width: 2470, height: 1415)
         #expect(frames(rest, .topRight, .hardware, visible: rightDock).glass.maxX == 2470)
         #expect(frames(rest, .bottomRight, .island, visible: rightDock).glass.maxX == 2462)
-    }
-
-    @Test func opensNoNarrowerThanRest() {
-        #expect(NotchSizing.openWidth(orgs: 2, size: .m, advice: false, restWidth: 320) == 320)
-        #expect(NotchSizing.openWidth(orgs: 2, size: .m, advice: false, restWidth: 214) == 300)
     }
 }

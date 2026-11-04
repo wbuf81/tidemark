@@ -167,6 +167,27 @@ extension WeekSummary {
         return week.days.map { peak > 0 ? $0.seconds / peak : 0 }
     }
 
+    /// One day of the limits-off week card: its water level (a share of the busiest day), whether it is today, and
+    /// whether it is still to come.
+    public struct DayColumn: Equatable, Sendable {
+        public var level: Double
+        public var isToday: Bool
+        public var isFuture: Bool
+        /// A day with time to show draws as a column of water; any other (nothing yet, or to come) as a faint dash.
+        public var hasWater: Bool { !isFuture && level > 0 }
+    }
+
+    /// Seven columns for the week as of `now`: days up to today (every day once the week is over) by their level,
+    /// the days after today (all of them before the week starts) as dashes.
+    public func columns(now: Date, calendar: Calendar) -> [DayColumn] {
+        let levels = dayLevels
+        let today = todayIndex(now: now, calendar: calendar)
+        let last: Int = today ?? (isPast(now: now, calendar: calendar) ? Int.max : -1)
+        return (0..<max(levels.count, 7)).map { i in
+            DayColumn(level: i < levels.count ? levels[i] : 0, isToday: i == today, isFuture: i > last)
+        }
+    }
+
     /// Which of the week's days is today in `calendar`, or nil when today isn't in this week.
     public func todayIndex(now: Date, calendar: Calendar) -> Int? {
         let c = calendar.dateComponents([.year, .month, .day], from: now)
