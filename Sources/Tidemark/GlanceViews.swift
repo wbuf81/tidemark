@@ -257,18 +257,22 @@ struct WidgetMenu: View {
     @ObservedObject var model: AppModel
     @ObservedObject var settings: Settings
     let actions: AppActions
-    /// False where there is no week band to show or hide (the notch).
-    let weekBand: Bool
+    /// Where the menu opens, and so which items it lists. nil is the widget (bar or strip, by the model).
+    let notch: Bool
 
-    init(model: AppModel, actions: AppActions, weekBand: Bool = true) {
+    init(model: AppModel, actions: AppActions, notch: Bool = false) {
         self.model = model
         settings = model.settings
         self.actions = actions
-        self.weekBand = weekBand
+        self.notch = notch
+    }
+
+    private var surface: WidgetMenuModel.Surface {
+        notch ? .notch : model.vertical ? .strip(limitsOff: model.limitsOff) : .bar(limitsOff: model.limitsOff)
     }
 
     var body: some View {
-        let entries = Self.entries(signedIn: model.signedIn, calendar: model.week != nil, settings: settings, weekBand: weekBand)
+        let entries = Self.entries(signedIn: model.signedIn, calendar: model.week != nil, settings: settings, surface: surface)
         ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
             if let title = entry.title {
                 if entry.children.isEmpty {
@@ -285,9 +289,11 @@ struct WidgetMenu: View {
     }
 
     /// The entries for these settings and this state; `--render` lists them in menus.md.
-    static func entries(signedIn: Bool, calendar: Bool, settings: Settings, weekBand: Bool = true) -> [WidgetMenuModel.Entry] {
+    static func entries(signedIn: Bool, calendar: Bool, settings: Settings,
+                        surface: WidgetMenuModel.Surface = .bar(limitsOff: false)) -> [WidgetMenuModel.Entry] {
         WidgetMenuModel.entries(signedIn: signedIn, calendar: calendar, tide: settings.tideStyle,
-                                showWeek: settings.showWeekBand, weekBand: weekBand)
+                                showWeek: settings.showWeekBand, surface: surface,
+                                bigNumber: settings.bigNumber, waterShows: settings.waterShows)
     }
 
     private func run(_ entry: WidgetMenuModel.Entry) {
@@ -300,6 +306,8 @@ struct WidgetMenu: View {
         case .quit: actions.quit()
         case .setTide(let style): settings.tideStyle = style
         case .setShowWeek(let shown): settings.showWeekBand = shown
+        case .setBigNumber(let limit): settings.bigNumber = limit
+        case .setWaterShows(let limit): settings.waterShows = limit
         case nil: break
         }
     }

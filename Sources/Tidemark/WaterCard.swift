@@ -49,10 +49,14 @@ struct WaterFace: View {
 /// Everything one card's water needs to know about a change in time. A plain value: the drawing closure
 /// reads a copy, never the driver.
 struct WaterState: Equatable {
-    /// The week's % (0...100) the water is heading for or sits at, and the one it left.
+    /// The water's % (0...100: the week's or the 5 hours') it is heading for or sits at, and the one it left.
     var toLevel = 0.0
     var fromLevel = 0.0
     var eventStart: Date?
+    /// The big number's %, the one it left, and when its count began (a new reading of the big limit).
+    var toBig = 0.0
+    var fromBig = 0.0
+    var countStart: Date?
     /// The drift's own clock: its value, its speed (0...1) and whether it is running up, when it last flipped.
     var driftBase = 0.0
     var driftRate = 0.0
@@ -69,8 +73,12 @@ struct WaterState: Equatable {
         return fromLevel + (toLevel - fromLevel) * WaterMotion.spring(e)
     }
 
-    func count(at now: Date?) -> Int {
-        WaterMotion.count(from: Int(fromLevel.rounded()), to: Int(toLevel.rounded()), elapsed: elapsed(now))
+    /// The number the big count shows now while it counts, else nil (the card shows the reading itself).
+    func counting(at now: Date?) -> Int? {
+        guard let now, let start = countStart else { return nil }
+        let e = now.timeIntervalSince(start)
+        guard e < WaterMotion.countDuration else { return nil }
+        return WaterMotion.count(from: Int(fromBig.rounded()), to: Int(toBig.rounded()), elapsed: e)
     }
 
     func slosh(at now: Date?) -> Double {
@@ -101,11 +109,12 @@ struct WaterState: Equatable {
 /// fill again but a widget turned back on does.
 @MainActor private enum WaterMemory {
     static var level: [String: Double] = [:]
+    static var big: [String: Double] = [:]
     static var hidden: [String: Date] = [:]
 
-    static func start(_ id: String, now: Date = Date()) -> Double? {
+    static func start(_ id: String, now: Date = Date(), in table: [String: Double]? = nil) -> Double? {
         if let at = hidden[id], now.timeIntervalSince(at) > 2 { return nil }
-        return level[id]
+        return (table ?? level)[id]
     }
 }
 
@@ -114,11 +123,12 @@ struct WaterState: Equatable {
     private var started = false
     private var generation = 0
 
-    /// What the card shows now: the plan's week %, whether it is being worked on, and whether it may move at all
-    /// (not an image render, not Reduce Motion, not an old reading).
+    /// What the card shows now: the water's % and the big number's %, whether the plan is being worked on, and
+    /// whether the card may move at all (not an image render, not Reduce Motion, not an old reading).
     struct Inputs: Equatable {
         var hasReading: Bool
         var used: Double
+        var big: Double
         var wants: Bool
         var animates: Bool
     }
@@ -129,6 +139,7 @@ struct WaterState: Equatable {
             started = true
             // A card built again keeps the level it had; a first appearance starts from empty.
             if let last = WaterMemory.start(plan, now: now) { s.toLevel = last; s.fromLevel = last }
+            if let last = WaterMemory.start(plan, now: now, in: WaterMemory.big) { s.toBig = last; s.fromBig = last }
         }
         WaterMemory.hidden[plan] = nil
         // The drift's flips, easing in or out.
@@ -151,6 +162,16 @@ struct WaterState: Equatable {
                 s.busyUntil = max(s.busyUntil, now.addingTimeInterval(WaterMotion.eventDuration))
             }
             WaterMemory.level[plan] = new
+            let newBig = i.big.rounded()
+            if !i.animates {
+                s.toBig = newBig; s.fromBig = newBig; s.countStart = nil
+            } else if WaterMotion.changed(from: s.toBig, to: newBig) {
+                s.fromBig = s.counting(at: now).map(Double.init) ?? s.toBig
+                s.toBig = newBig
+                s.countStart = now
+                s.busyUntil = max(s.busyUntil, now.addingTimeInterval(WaterMotion.countDuration + 0.1))
+            }
+            WaterMemory.big[plan] = newBig
         }
         guard s != state else { return }
         state = s
@@ -250,8 +271,7 @@ struct WaterSpec {
     var plan: String
     var width: CGFloat
     var height: CGFloat
-    var bandTop: CGFloat
-    /// The week's % the water stands at right now (0...100, between values while it moves).
+    /// The % the water stands at right now (0...100, between values while it moves).
     var level: Double
     var old: Bool
     var palette: WaterPalette
@@ -289,6 +309,20 @@ enum WaterDrawing {
 
     private static func fraction(_ x: Double) -> Double { x - x.rounded(.down) }
 
+    private static func surface(_ s: WaterSpec) -> CGFloat {
+        CGFloat(WaterLayout.surface(height: Double(s.height), used: s.level))
+    }
+    private static func frontAmplitude(_ s: WaterSpec) -> CGFloat { CGFloat(2.3 * s.sloshMultiplier) }
+    private static func frontStart(_ s: WaterSpec) -> CGFloat { -56 - CGFloat(fraction(s.clock / 7)) * 56 }
+
+    /// The front wave's region in the spec's own points: below the line (the water) or above it (the air). The
+    /// canvas and the text masks both come from here, so the split follows the drawn wave exactly.
+    static func frontRegion(_ s: WaterSpec, water: Bool) -> Path {
+        let x0 = frontStart(s)
+        let line = wavePath(from: x0, y: surface(s), to: s.width + 80, period: 56, amp: frontAmplitude(s))
+        return closed(line, from: x0, deep: water ? s.height + 30 : -30)
+    }
+
     static func draw(_ context: inout GraphicsContext, size: CGSize, spec s: WaterSpec) {
         let w = s.width, h = s.height, p = s.palette
         let k = size.width / w
@@ -304,19 +338,20 @@ enum WaterDrawing {
                                          center: .zero, startRadius: 0, endRadius: 1))
         }
         guard s.level > 0 else { return }
-        if s.old { ctx.opacity = 0.5 }
-        let ys = CGFloat(WaterLayout.surface(bandTop: Double(s.bandTop), height: Double(h), used: s.level))
+        // An old reading's water is faint, so the card's ordinary text still reads on it.
+        if s.old { ctx.opacity = 0.35 }
+        let ys = surface(s)
         let depth = h - ys
         let deep = h + 30
         let end = w + 80
-        // Both waves swell together, never above the band's top.
-        let front = WaterMotion.wave(amp: 2.3, lift: 0, multiplier: s.sloshMultiplier, surface: Double(ys), bandTop: Double(s.bandTop))
-        let back = WaterMotion.wave(amp: 2.0, lift: 3.4, multiplier: s.sloshMultiplier, surface: Double(ys), bandTop: Double(s.bandTop))
-        let fx0 = -56 - CGFloat(fraction(s.clock / 7)) * 56
+        // Both waves swell together; whatever rises above the card's top edge is clipped by its shape.
+        let frontAmp = frontAmplitude(s)
+        let back = (amp: CGFloat(2.0 * s.sloshMultiplier), lift: CGFloat(3.4))
+        let fx0 = frontStart(s)
         let bx0 = -72 + CGFloat(fraction(s.clock / 12)) * 72
-        let backLine = wavePath(from: bx0, y: ys - CGFloat(back.lift), to: end, period: 72, amp: CGFloat(back.amp))
+        let backLine = wavePath(from: bx0, y: ys - back.lift, to: end, period: 72, amp: back.amp)
         ctx.fill(closed(backLine, from: bx0, deep: deep), with: .color(p.back.opacity(p.backOpacity)))
-        let frontLine = wavePath(from: fx0, y: ys, to: end, period: 56, amp: CGFloat(front.amp))
+        let frontLine = wavePath(from: fx0, y: ys, to: end, period: 56, amp: frontAmp)
         let body = closed(frontLine, from: fx0, deep: deep)
         ctx.fill(body, with: .linearGradient(
             Gradient(stops: [.init(color: p.top, location: 0), .init(color: p.mid, location: 0.42), .init(color: p.bottom, location: 1)]),
@@ -393,11 +428,34 @@ enum WaterDrawing {
     }
 }
 
+/// The front wave as a shape: the water below its line, or the air above it. Used as the mask for the card's two
+/// copies of its words.
+struct WaterWave: Shape {
+    let spec: WaterSpec
+    let water: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let k = rect.width / spec.width
+        return WaterDrawing.frontRegion(spec, water: water).applying(CGAffineTransform(scaleX: k, y: k))
+    }
+}
+
 // MARK: The card
 
-/// One plan as a card: its name, the week's % big, the 5-hour % and resets, and the water under the words, its
-/// level the week's used fraction. Claude Code working on the plan sets the water moving (drift, rays, bubbles);
-/// a new reading counts the number, springs the level and sloshes the waves once. Clicking opens its details.
+/// The colours of one copy of the card's words.
+struct WaterInk {
+    let fg, dim, red: Color
+    /// The copy over the water: white, with a soft blue shadow.
+    let wet: Bool
+
+    static func dry(_ p: WaterPalette) -> WaterInk { WaterInk(fg: p.fg, dim: p.dim, red: p.redInk, wet: false) }
+    static let white = WaterInk(fg: .white, dim: .white.opacity(0.88), red: .white, wet: true)
+}
+
+/// One plan as a card: its name, the big number (the 5 hours or the week, by the setting), the other limit small
+/// beside it and the water behind the words, its level the week's or the 5 hours' (by the setting) over the whole
+/// card. Words the water covers turn white. Claude Code working on the plan sets the water moving (drift, rays,
+/// bubbles); a new reading counts the number, springs the level and sloshes the waves once. Clicking opens its details.
 struct WaterCardView: View {
     @ObservedObject var model: AppModel
     let org: Org
@@ -417,13 +475,17 @@ struct WaterCardView: View {
     @StateObject private var frame = ScreenFrameBox()
     @StateObject private var driver = WaterDriver()
 
+    private func whole(_ limit: GlanceLimit?) -> Double { Double(Int((limit?.used ?? 0).rounded())) }
+
     var body: some View {
         let glance = model.glance(for: org)
         let old = model.isOld(org)
-        let used = Double(Int((glance?.week.used ?? 0).rounded()))
+        let big = model.settings.bigNumber
+        let level = WaterLayout.waterLevel(shows: model.settings.waterShows, five: whole(glance?.session), week: whole(glance?.week))
+        let bigUsed = big == .week ? whole(glance?.week) : whole(glance?.session)
         let inUse = glance != nil && model.inUse(for: org) && model.settings.effectStyle != .off && showsInUse
         let animates = !reduceMotion && renderStyle == .live && !old
-        let inputs = WaterDriver.Inputs(hasReading: glance != nil, used: used, wants: inUse && windowRuns, animates: animates)
+        let inputs = WaterDriver.Inputs(hasReading: glance != nil, used: level, big: bigUsed, wants: inUse && windowRuns, animates: animates)
         let state = animates ? driver.state : nil
         // A ZStack, not a Group: a Group hands each modifier below to its branches, so when the motion stops and the
         // branch switches, the frame reader is rebuilt and the click reads a removed view (a zero frame: the details
@@ -431,10 +493,10 @@ struct WaterCardView: View {
         ZStack {
             if let state, state.running(at: Date()) {
                 TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
-                    card(glance, old: old, used: used, inUse: inUse, state: state, now: context.date)
+                    card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
                 }
             } else {
-                card(glance, old: old, used: used, inUse: inUse, state: state, now: nil)
+                card(glance, old: old, level: level, inUse: inUse, state: state, now: nil)
             }
         }
         .frame(width: width * k)
@@ -450,91 +512,124 @@ struct WaterCardView: View {
         model.summary(for: org) + (model.codeMood(for: org).map { " Claude Code: \($0.word)." } ?? "")
     }
 
-    private func card(_ glance: Glance?, old: Bool, used: Double, inUse: Bool, state: WaterState?, now: Date?) -> some View {
+    private func card(_ glance: Glance?, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?) -> some View {
         let p = WaterPalette.for(scheme)
         let shape = RoundedRectangle(cornerRadius: 16 * k, style: .continuous)
-        return ZStack(alignment: .topLeading) {
-            WaterFace(k: k)
-            if let glance {
-                water(old: old, used: used, inUse: inUse, state: state, now: now, p: p).clipShape(shape)
-                full(glance, old: old, state: state, now: now, p: p)
-            } else {
-                missing(old: old, p: p)
+        return GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                WaterFace(k: k)
+                if let glance {
+                    let spec = spec(height: geo.size.height / k, old: old, level: level, inUse: inUse, state: state, now: now, p: p)
+                    Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
+                        .clipShape(shape).accessibilityHidden(true)
+                    // Two copies of the words, split along the front wave: ordinary above it, white where the water
+                    // covers them. An old reading's faint water leaves the ordinary copy whole.
+                    if !old, spec.level > 0 {
+                        words(glance, old: old, ink: .dry(p), state: state, now: now)
+                            .mask { WaterWave(spec: spec, water: false) }
+                        words(glance, old: old, ink: .white, state: state, now: now)
+                            .mask { WaterWave(spec: spec, water: true) }
+                            .accessibilityHidden(true)
+                    } else {
+                        words(glance, old: old, ink: .dry(p), state: state, now: now)
+                    }
+                } else {
+                    missing(old: old, p: p)
+                }
             }
         }
     }
 
-    private func water(old: Bool, used: Double, inUse: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> some View {
-        GeometryReader { geo in
-            let tone = model.state(for: org)
-            let spec = WaterSpec(
-                plan: org.id, width: width, height: geo.size.height / k, bandTop: CGFloat(fit.bandTop),
-                level: state.map { $0.level(at: now) } ?? used, old: old, palette: p,
-                glow: tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
-                sloshMultiplier: state.map { $0.slosh(at: now) } ?? 1,
-                clock: state.map { $0.clock(at: now) } ?? 0,
-                intensity: state.map { $0.rate(at: now) } ?? 0,
-                bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) })
-            Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
-        }
-        .accessibilityHidden(true)
+    private func spec(height: CGFloat, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> WaterSpec {
+        let tone = model.state(for: org)
+        return WaterSpec(
+            plan: org.id, width: width, height: height,
+            level: state.map { $0.level(at: now) } ?? level, old: old, palette: p,
+            glow: tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
+            sloshMultiplier: state.map { $0.slosh(at: now) } ?? 1,
+            clock: state.map { $0.clock(at: now) } ?? 0,
+            intensity: state.map { $0.rate(at: now) } ?? 0,
+            bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) })
     }
 
-    private func nameRow(_ state: PlanState?, old: Bool, p: WaterPalette) -> some View {
+    private func nameRow(_ state: PlanState?, old: Bool, ink: WaterInk) -> some View {
         HStack(spacing: 5 * k) {
             StateShape(state, hollow: old, size: 8 * k)
             Text(WaterLayout.nameInitialOnly(cardWidth: Double(width)) ? String(org.name.prefix(1)) : org.name)
-                .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(p.dim).lineLimit(1).truncationMode(.tail)
+                .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(ink.dim).lineLimit(1).truncationMode(.tail)
         }
         .frame(height: 14 * k)
     }
 
-    private func full(_ glance: Glance, old: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> some View {
+    /// A limit's percent without its sign ("34"), or its dash.
+    private func digits(_ limit: GlanceLimit) -> String {
+        let text = limit.percentText
+        return text.hasSuffix("%") ? String(text.dropLast()) : text
+    }
+
+    /// All the card's words in one ink: the same layout both times, so the two copies line up.
+    private func words(_ glance: Glance, old: Bool, ink: WaterInk, state: WaterState?, now: Date?) -> some View {
         let weekOut = (glance.week.used ?? 0) >= 100
-        let session = glance.session
-        let shown = state.map { $0.count(at: now) } ?? Int((glance.week.used ?? 0).rounded())
+        let bigLimit = model.settings.bigNumber
+        let big = bigLimit == .week ? glance.week : glance.session
+        let small = bigLimit == .week ? glance.session : glance.week
+        let readsOut = WaterLayout.bigReadsOut(big: bigLimit, weekOut: weekOut)
         let reading = model.latest[org.id]?.adjusted(to: model.now)
-        let fiveInk = old ? p.dim : (session.tone == .red && !weekOut ? p.redInk : p.fg)
-        let five = Text("5h ").foregroundColor(p.dim) + Text(weekOut ? "—" : session.percentText).fontWeight(.medium).foregroundColor(fiveInk)
-        return VStack(alignment: .leading, spacing: 0) {
-            nameRow(model.state(for: org), old: old, p: p)
+        let dayOnly = !readsOut && WaterLayout.dayOnly(bigPercent: Int((big.used ?? 0).rounded()))
+        let fiveNote = model.glanceNote(glance.session)
+        // Red ink is the 5 hours' alone, and not once the week is out (the card says so already).
+        func inkFor(_ limit: GlanceLimit) -> Color {
+            old ? ink.dim : (limit.tone == .red && !weekOut && limit.cells == 5 ? ink.red : ink.fg)
+        }
+        let bigText = readsOut ? "Out" : (state?.counting(at: now).map(String.init) ?? digits(big))
+        let smallLine = Text(WaterLayout.label(bigLimit.other) + " ").foregroundColor(ink.dim)
+            + Text(small.percentText).fontWeight(.medium).foregroundColor(inkFor(small))
+        let bigView = readsOut
+            ? Text(bigText).font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? ink.dim : ink.fg)
+            : Text(bigText).font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? ink.dim : inkFor(big))
+                + Text("%").font(.system(size: 11 * k, weight: .regular)).foregroundColor(ink.dim)
+        let content = VStack(alignment: .leading, spacing: 0) {
+            nameRow(model.state(for: org), old: old, ink: ink)
             Spacer().frame(height: 2 * k)
             HStack(alignment: .bottom, spacing: 4 * k) {
-                (Text("\(shown)").font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? p.dim : p.fg)
-                 + Text("%").font(.system(size: 11 * k, weight: .regular)).foregroundColor(p.dim))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                bigView.monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                     .frame(height: fit.bigSize * k, alignment: .bottom)
                 if !compact {
                     Spacer(minLength: 2 * k)
                     VStack(alignment: .trailing, spacing: 0) {
-                        five.frame(height: 11 * k)
-                        if fit.fiveReset, !weekOut {
-                            Text(model.glanceNote(session)).foregroundStyle(p.dim).frame(height: 11 * k)
+                        smallLine.frame(height: 11 * k)
+                        if fit.rightReset,
+                           let line = WaterLayout.rightReset(big: bigLimit, fiveNote: fiveNote, weekReset: reading?.weekResetsAt,
+                                                             now: model.now, formatting: model.formatting, dayOnly: dayOnly) {
+                            Text(line).foregroundStyle(ink.dim).frame(height: 11 * k)
                         }
                     }
                     .font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.bottom, 1 * k)
                 }
             }
-            if compact, fit.fiveLine {
+            if compact, fit.otherLine {
                 Spacer().frame(height: 1 * k)
-                five.font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
+                smallLine.font(.system(size: 10 * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
             }
-            if !compact, fit.weekRow,
-               let line = WaterLayout.weekResetLine(reset: reading?.weekResetsAt, now: model.now, formatting: model.formatting) {
+            if !compact, fit.bottomRow,
+               let line = WaterLayout.bottomRow(big: bigLimit, weekOut: weekOut, fiveNote: fiveNote, weekReset: reading?.weekResetsAt,
+                                                now: model.now, formatting: model.formatting) {
                 Spacer().frame(height: 1 * k)
-                Text(line).font(.system(size: 10 * k)).foregroundStyle(p.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
+                Text(line).font(.system(size: 10 * k)).foregroundStyle(ink.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: 11 * k)
             }
         }
         .monospacedDigit()
         .padding(.top, 7 * k).padding(.leading, 11 * k).padding(.trailing, 9 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        return content.shadow(color: ink.wet ? hx(0x0A1E5A, 0.35) : .clear, radius: 1 * k, x: 0, y: 1 * k)
     }
 
     private func missing(old: Bool, p: WaterPalette) -> some View {
         let problem = model.orgProblems[org.id]
+        let ink = WaterInk.dry(p)
         return VStack(alignment: .leading, spacing: 2 * k) {
-            nameRow(model.state(for: org), old: old, p: p)
+            nameRow(model.state(for: org), old: old, ink: ink)
             Text(problem == nil ? "No reading yet" : "Couldn’t read").font(.system(size: 11 * k, weight: .semibold))
                 .foregroundStyle(p.fg).lineLimit(1)
             if let problem, !compact {

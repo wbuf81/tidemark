@@ -28,11 +28,18 @@ struct WidgetTab: View {
             }
             if settings.displayMode != .notch {
                 Section("In use") {
-                    Picker("In-use effect", selection: $settings.effectStyle) {
-                        ForEach(EffectStyle.allCases, id: \.self) { Text(WidgetView.title($0)).tag($0) }
-                    }
-                    Picker("Amount", selection: $settings.effectAmount) {
-                        ForEach(EffectAmount.allCases, id: \.self) { Text(WidgetView.title($0)).tag($0) }
+                    if model.vertical {
+                        Picker("In-use effect", selection: $settings.effectStyle) {
+                            ForEach(EffectStyle.allCases, id: \.self) { Text(WidgetView.title($0)).tag($0) }
+                        }
+                        Picker("Amount", selection: $settings.effectAmount) {
+                            ForEach(EffectAmount.allCases, id: \.self) { Text(WidgetView.title($0)).tag($0) }
+                        }
+                    } else {
+                        // The water cards only have bubbles: no Sparks, Flow or Shimmer, and no amount.
+                        Toggle("Bubbles while Claude Code works", isOn: Binding(
+                            get: { settings.effectStyle != .off },
+                            set: { settings.effectStyle = $0 ? settings.lastEffectStyle : .off }))
                     }
                 }
             }
@@ -72,10 +79,26 @@ struct WidgetTab: View {
                 if let fitted = fittedWidth { Caption("Fitted to \(Int(fitted)) pt beside the Dock") }
             }
         }
-        tidePicker(note: "Or right-click the widget")
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Show the week", isOn: $settings.showWeekBand)
-            Caption("Or right-click the widget")
+        if model.vertical {
+            // The strip keeps its tides and its week band.
+            tidePicker(note: "Or right-click the widget")
+            showWeekToggle
+        } else if model.limitsOff {
+            // Plan limits off: the bar is Claude Code's status and the week band.
+            showWeekToggle
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Big number", selection: $settings.bigNumber) {
+                    ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Caption("The other limit sits small beside it. Or right-click the widget")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Water shows", selection: $settings.waterShows) {
+                    ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Caption("Or right-click the widget")
+            }
         }
         textSizePicker
         // Fitting and measuring only apply to the horizontal widget.
@@ -96,6 +119,13 @@ struct WidgetTab: View {
                     }
                 }
             }
+        }
+    }
+
+    private var showWeekToggle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Show the week", isOn: $settings.showWeekBand)
+            Caption("Or right-click the widget")
         }
     }
 

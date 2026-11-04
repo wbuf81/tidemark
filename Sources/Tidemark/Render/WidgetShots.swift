@@ -5,7 +5,7 @@ import TidemarkCore
 /// The widget and the vertical strip, in every state.
 enum WidgetShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the week's used % big, the 5-hour % and reset on the right, \"7d ↺\" and the week's reset under, and water at the foot whose level is the week); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`, `*-week-style`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. Claude Code's status stays at the start only when plan limits are off. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); `*-week-style` shots use Tide: Over the week.")
+        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`, `*-week-style`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. Claude Code's status stays at the start only when plan limits are off. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); `*-week-style` shots use Tide: Over the week.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -50,7 +50,7 @@ enum WidgetShots: ShotProvider {
             widget("one-plan", "One plan, Personal, as one water card (week 58%, 5-hour 34%), bubbles in the water: Claude Code is using it", width: 320) {
                 stage.mock([.personal], mood: .thinking)
             },
-            widget("two-plans", "Two plans as two water cards: Personal fine (green dot), Harbor Labs running low (triangle, warm glow in the corner); Personal's water has bubbles") {
+            widget("two-plans", "Two plans as two water cards: Personal fine (green dot), Harbor Labs running low (triangle, warm glow in the corner); Personal's water has bubbles; words turn white where the water covers them") {
                 stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek())
             },
             widget("two-plans-no-week", "The same without a week calendar: identical to two-plans now (the bar has no week band)") { stage.mock([.personal, .harbor], mood: .thinking) },
@@ -63,25 +63,31 @@ enum WidgetShots: ShotProvider {
             widget("narrow-badge", "Your width (248 points): two water cards 120 points wide, the round 12 target; compare with the mockup", width: 248) {
                 stage.mock([.personal, .harbor], mood: .permission)
             },
+            widget("big-week", "Setting Big number = Week (water = Week): the week is the big number, the 5 hours sit small on the right and the week's reset is the row under; your width (248 points)", width: 248) {
+                let m = stage.mock([.personal, .harbor], mood: .permission); m.settings.bigNumber = .week; m.settings.waterShows = .week; return m
+            },
+            widget("water-five", "Setting Water shows = 5 hours (big number = 5 hours): the water is the 5-hour % (full only when the week is out); your width (248 points)", width: 248) {
+                let m = stage.mock([.personal, .harbor], mood: .permission); m.settings.bigNumber = .fiveHours; m.settings.waterShows = .fiveHours; return m
+            },
             widget("claude-on-hidden-plan", "Claude Code is on a plan that isn't shown: nothing at the start any more, so this looks like two-plans without bubbles", width: 520) {
                 stage.mock([.personal, .harbor], mood: .thinking, claudeCode: DemoData.lighthouse)
             },
             widget("three-plans", "Three water cards, Lighthouse Co's 5-hour window at 82% (\"full 12:25pm\")", width: 700) {
                 stage.mock([.personal, .harbor, .lighthouse], mood: .tool)
             },
-            widget("out", "One plan out: its card is full to the brim with a red glow and a square, the 5-hour shows a dash with no reset, \"7d ↺ Mon 9 AM\"") {
+            widget("out", "One plan out: its card is full of water (all words white) with a red glow and a square; the big number reads Out, the right block \"7d 100%\" over when it is back, no 5-hour row") {
                 stage.mock([.personal, .harborOut], mood: .permission, week: stage.mockWeek())
             },
-            widget("not-started", "A week that hasn't started: 0%, no water and no \"7d\" row", width: 360) {
+            widget("not-started", "A week that hasn't started: no water, ordinary words, no week reset", width: 360) {
                 stage.mock([.fresh], mood: .idle)
             },
-            widget("three-digits", "A plan at 100%: three digits fit the card, water to the brim", width: 320) {
+            widget("three-digits", "A plan at 100%: the card is full of water and reads Out; the week's % and reset sit on the right", width: 320) {
                 stage.mock([.harborOut], mood: .done)
             },
             widget("org-cant-be-read", "Harbor Labs couldn't be read this round (access refused): its card says so, no water; Personal's reads as normal") {
                 let m = stage.mock([.personal, .harbor], mood: .idle, failing: [DemoData.harbor: .refused]); return m
             },
-            widget("stale", "Every reading over 10 minutes old: hollow shapes, dimmed numbers, water at half strength and still") {
+            widget("stale", "Every reading over 10 minutes old: hollow shapes, dimmed numbers, water faint (35%) and still, the words ordinary") {
                 stage.mock([.personal, .harbor], mood: .idle, readAge: 50 * 60)
             },
             widget("one-plan-stale", "Harbor Labs's reading went stale while Personal's stayed fresh: only its card is dimmed and hollow") {
@@ -125,7 +131,7 @@ enum WidgetShots: ShotProvider {
             let height = DockFit.height(screen: screen, visible: visible, tileSize: tile)
             let scale = DockFit.contentScale(screen: screen, visible: visible, tileSize: tile)
             for (name, width) in [("full", 560), ("narrow", 248)] as [(String, CGFloat)] {
-                shots.append(widget("dock-\(Int(tile))-\(name)", "Dock icons \(Int(tile)) pt: the bar is \(Int(height)) pt, contents scaled \(String(format: "%.2f", scale)), so the card has \(String(format: "%.1f", height / scale)) pt of room; the \(name) cards drop the \"7d\" row, then the 5-hour reset, and give the water what is left", width: width) {
+                shots.append(widget("dock-\(Int(tile))-\(name)", "Dock icons \(Int(tile)) pt: the bar is \(Int(height)) pt, contents scaled \(String(format: "%.2f", scale)), so the card has \(String(format: "%.1f", height / scale)) pt of room; the \(name) cards drop the \"5h ↺\" row first, then the week's reset line", width: width) {
                     let m = stage.mock([.personal, .harbor], mood: .thinking)
                     m.widgetHeight = CGFloat(height); m.widgetScale = CGFloat(scale)
                     return m
@@ -249,35 +255,33 @@ enum WidgetShots: ShotProvider {
         "**\(notice.title)**\n\(notice.body)"
     }
 
-    /// The widget's and the notch's menu: its items and when each shows.
+    /// The right-click menus, one list per surface: each shows only what changes what that surface draws.
     private static func widgetMenu(_ stage: RenderStage) -> String {
         var text = """
             # Menus
 
-            ## The widget's and the notch's menu
+            ## The right-click menus
 
-            Right-click (or Control-click) the widget or the notch. Items in order, `—` for a separator:
-
-            | Item | Shows |
-            | --- | --- |
+            Right-click (or Control-click) the widget or the notch. Each surface lists only what changes what it draws. \
+            `—` is a separator; a submenu lists its choices, the current one checked (read each time the menu opens). \
+            Open week calendar shows once a week calendar is set up; Sign in… only while signed out of claude.ai.
 
             """
-        // Which of the four states (signed in or not, with a week calendar or not) each item shows in.
-        let states = [false, true].flatMap { signedIn in [false, true].map { (signedIn: signedIn, calendar: $0) } }
-        let all = WidgetMenuModel.entries(signedIn: false, calendar: true, tide: .level, showWeek: true)
-        for item in all {
-            guard let title = item.title else { text += "| — | |\n"; continue }
-            let shown = states.filter { WidgetMenuModel.entries(signedIn: $0.signedIn, calendar: $0.calendar, tide: .level, showWeek: true).contains { $0.title == title } }
-            let when: String
-            switch (shown.count, shown.allSatisfy(\.calendar), shown.allSatisfy { !$0.signedIn }) {
-            case (4, _, _): when = "Always"
-            case (2, true, false) where title == "Show the week": when = "Once a week calendar is set up; checked while the week band shows (the widget only, not the notch)"
-            case (2, true, false): when = "Once a week calendar is set up (Settings → Week, with Claude Code sessions on, and its week links to its pages)"
-            case (2, false, true): when = "While signed out of claude.ai"
-            default: when = shown.map { "\($0.signedIn ? "signed in" : "signed out")\($0.calendar ? ", with a week calendar" : "")" }.joined(separator: "; ")
+        let surfaces: [(String, String, WidgetMenuModel.Surface)] = [
+            ("The horizontal widget, plan limits on", "water cards: Big number and Water shows (the cards ignore Tide)", .bar(limitsOff: false)),
+            ("The horizontal widget, plan limits off", "Claude Code's status and the week band: Show the week (checked while the band shows)", .bar(limitsOff: true)),
+            ("The side strip, plan limits on", "tides: Tide", .strip(limitsOff: false)),
+            ("The side strip, plan limits off", "the same as the horizontal widget with plan limits off", .strip(limitsOff: true)),
+            ("The notch", "Tide; no week band to show or hide", .notch),
+        ]
+        for (name, why, surface) in surfaces {
+            let all = WidgetMenuModel.entries(signedIn: false, calendar: true, tide: .level, showWeek: true, surface: surface)
+            text += "\n### \(name)\n\n\(why.prefix(1).uppercased() + why.dropFirst()).\n\n"
+            for item in all {
+                guard let title = item.title else { text += "- —\n"; continue }
+                let submenu = item.children.isEmpty ? "" : " (a submenu: \(item.children.compactMap(\.title).joined(separator: ", ")))"
+                text += "- \(title)\(submenu)\n"
             }
-            let submenu = item.children.isEmpty ? "" : " (a submenu: \(item.children.compactMap(\.title).joined(separator: ", ")); the current one is checked, read each time the menu opens)"
-            text += "| \(title) | \(when)\(submenu) |\n"
         }
         return text
     }

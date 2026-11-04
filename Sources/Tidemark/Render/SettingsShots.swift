@@ -75,16 +75,16 @@ enum SettingsShots: ShotProvider {
             shot(.general, "launch-failed", "macOS wouldn't register the login item: the caption and Open") {
                 hub($0, model: on()) { $0.launchFailed = true }
             },
-            shot(.widget, "widget", "Show as Widget: position, layout, width (no tick marks), text size, Dock fitting, in-use effect") {
+            shot(.widget, "widget", "Show as Widget: position, layout, width (no tick marks), Big number, Water shows, text size, Dock fitting, and one Bubbles while Claude Code works switch") {
                 hub($0, model: on())
             },
-            shot(.widget, "week-off", "Show the week switched off: the widget leaves out the week band") {
-                hub($0, model: on { $0.settings.showWeekBand = false })
+            shot(.widget, "week-off", "Plan limits off, Show the week switched off: the only widget Settings row that is about the week band, and the bar leaves the band out") {
+                hub($0, model: { let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; m.settings.showWeekBand = false; return m }())
             },
             shot(.widget, "notch", "Show as Notch: Shape, Place, Width, Opens to Medium or Large, Status rim; no in-use effect") {
                 hub($0, model: on { $0.settings.displayMode = .notch })
             },
-            shot(.widget, "vertical", "The widget on a side edge: no Fit beside the Dock or Measure the Dock") {
+            shot(.widget, "vertical", "The widget on a side edge: Tide and Show the week, the in-use effect and its amount; no Fit beside the Dock or Measure the Dock, no Big number or Water shows") {
                 hub($0, model: on { $0.vertical = true })
             },
             shot(.widget, "dragged", "The widget dragged off the snap points: Position reads Where you dragged it") {

@@ -26,50 +26,88 @@ import Testing
 
     @Test func theFullCardAtTodaysHeight() {
         let fit = WaterLayout.fit(room: 82, compact: false)
-        #expect(fit.weekRow && fit.fiveReset && fit.fiveLine)
-        #expect(fit.bandTop == 62)
-        #expect(fit.water(room: 82) == 20)
+        #expect(fit.bottomRow && fit.rightReset && fit.otherLine)
         #expect(fit.bigSize == 24)
     }
 
-    @Test func shorterDropsTheWeekRowFirstThenTheFiveHourReset() {
+    @Test func shorterDropsTheBottomRowFirstThenTheRightBlocksReset() {
         let a = WaterLayout.fit(room: 71, compact: false)
-        #expect(!a.weekRow && a.fiveReset)
+        #expect(!a.bottomRow && a.rightReset)
         let b = WaterLayout.fit(room: 52, compact: false)
-        #expect(!b.weekRow && !b.fiveReset)
-        // The water takes what is left, down to none.
-        #expect(b.water(room: 52) > 0)
-        #expect(WaterLayout.fit(room: 30, compact: false).water(room: 30) == 0)
+        #expect(!b.bottomRow && !b.rightReset)
+        #expect(b.bigSize == 20)
     }
 
     @Test func theDocksRooms() {
-        // 64 pt icons (73.5), 72 pt icons (70.7) and an auto-hiding Dock (66.7) keep everything but the week row at the last two.
-        #expect(WaterLayout.fit(room: 73.5, compact: false).weekRow)
-        #expect(!WaterLayout.fit(room: 70.7, compact: false).weekRow)
-        #expect(WaterLayout.fit(room: 66.7, compact: false).fiveReset)
+        #expect(WaterLayout.fit(room: 73.5, compact: false).bottomRow)
+        #expect(!WaterLayout.fit(room: 70.7, compact: false).bottomRow)
+        #expect(WaterLayout.fit(room: 66.7, compact: false).rightReset)
     }
 
-    @Test func contentNeverTouchesTheWater() {
-        for room in stride(from: 40.0, through: 130, by: 1) {
+    @Test func contentFitsTheCard() {
+        for room in stride(from: 50.0, through: 130, by: 1) {
             for compact in [false, true] {
-                let fit = WaterLayout.fit(room: room, compact: compact)
-                #expect(fit.water(room: room) >= 0)
-                #expect(fit.bandTop >= fit.contentHeight(compact: compact))
+                #expect(WaterLayout.fit(room: room, compact: compact).contentHeight(compact: compact) <= room)
             }
         }
     }
 
-    @Test func compactCardsHaveNoResetsAndDropTheFiveHourLineWhenShort() {
+    @Test func compactCardsHaveNoResetsAndDropTheOtherLimitLineWhenShort() {
         let tall = WaterLayout.fit(room: 82, compact: true)
-        #expect(!tall.weekRow && !tall.fiveReset && tall.fiveLine)
-        #expect(!WaterLayout.fit(room: 55, compact: true).fiveLine)
+        #expect(!tall.bottomRow && !tall.rightReset && tall.otherLine)
+        #expect(!WaterLayout.fit(room: 55, compact: true).otherLine)
     }
 
-    @Test func theSurfaceFollowsTheWeek() {
-        #expect(WaterLayout.surface(bandTop: 62, height: 82, used: 0) == 82)
-        #expect(WaterLayout.surface(bandTop: 62, height: 82, used: 100) == 62)
-        #expect(WaterLayout.surface(bandTop: 62, height: 82, used: 50) == 72)
-        #expect(WaterLayout.surface(bandTop: 62, height: 82, used: 140) == 62)
+    @Test func theSurfaceSpansTheWholeCard() {
+        #expect(WaterLayout.surface(height: 82, used: 0) == 82)
+        // Full: past the top edge, so no gap shows between the waves.
+        #expect(WaterLayout.surface(height: 82, used: 100) == -WaterLayout.fullBleed)
+        #expect(WaterLayout.surface(height: 82, used: 140) == -WaterLayout.fullBleed)
+        #expect(abs(WaterLayout.surface(height: 80, used: 50) - (40 - WaterLayout.fullBleed / 2)) < 1e-9)
+    }
+
+    @Test func theWaterShowsTheChosenLimit() {
+        #expect(WaterLayout.waterLevel(shows: .week, five: 34, week: 58) == 58)
+        #expect(WaterLayout.waterLevel(shows: .fiveHours, five: 34, week: 58) == 34)
+        // A week that is out fills the card whichever limit the water shows.
+        #expect(WaterLayout.waterLevel(shows: .fiveHours, five: 34, week: 100) == 100)
+        #expect(WaterLayout.waterLevel(shows: .week, five: 34, week: 100) == 100)
+    }
+
+    @Test func theLimitChoices() {
+        #expect(WidgetLimit.fiveHours.other == .week && WidgetLimit.week.other == .fiveHours)
+        #expect(WidgetLimit.allCases.map(\.label) == ["5 hours", "Week"])
+        #expect(WidgetLimit.allCases.map(\.rawValue) == ["fiveHours", "week"])
+        #expect(WaterLayout.label(.fiveHours) == "5h" && WaterLayout.label(.week) == "7d")
+    }
+
+    @Test func threeDigitsDropTheResetToItsDay() {
+        #expect(!WaterLayout.dayOnly(bigPercent: 99))
+        #expect(WaterLayout.dayOnly(bigPercent: 100))
+    }
+
+    @Test func theBigNumberReadsOutOnlyWhenItIsTheFiveHoursAndTheWeekIsOut() {
+        #expect(WaterLayout.bigReadsOut(big: .fiveHours, weekOut: true))
+        #expect(!WaterLayout.bigReadsOut(big: .week, weekOut: true))
+        #expect(!WaterLayout.bigReadsOut(big: .fiveHours, weekOut: false))
+    }
+
+    @Test func weekResetLinesAndWhereTheyGo() {
+        let reset = local(2026, 10, 9, 4)
+        let note = "↺ 4:20pm"
+        #expect(WaterLayout.weekReset(reset: reset, now: designNow, formatting: fmt, dayOnly: false) == "↺ Fri 4 AM")
+        #expect(WaterLayout.weekReset(reset: reset, now: designNow, formatting: fmt, dayOnly: true) == "↺ Fri")
+        #expect(WaterLayout.weekReset(reset: nil, now: designNow, formatting: fmt, dayOnly: false) == nil)
+        // Big = 5 hours: the 5-hour reset under, the week's on the right.
+        #expect(WaterLayout.bottomRow(big: .fiveHours, weekOut: false, fiveNote: note, weekReset: reset, now: designNow, formatting: fmt) == "5h ↺ 4:20pm")
+        #expect(WaterLayout.rightReset(big: .fiveHours, fiveNote: note, weekReset: reset, now: designNow, formatting: fmt, dayOnly: false) == "↺ Fri 4 AM")
+        #expect(WaterLayout.rightReset(big: .fiveHours, fiveNote: note, weekReset: reset, now: designNow, formatting: fmt, dayOnly: true) == "↺ Fri")
+        // Big = week: the week's reset under, the 5-hour reset on the right.
+        #expect(WaterLayout.bottomRow(big: .week, weekOut: false, fiveNote: note, weekReset: reset, now: designNow, formatting: fmt) == "7d ↺ Fri 4 AM")
+        #expect(WaterLayout.rightReset(big: .week, fiveNote: note, weekReset: reset, now: designNow, formatting: fmt, dayOnly: true) == note)
+        // A week that is out has no bottom row; a week not started has no week reset.
+        #expect(WaterLayout.bottomRow(big: .fiveHours, weekOut: true, fiveNote: note, weekReset: reset, now: designNow, formatting: fmt) == nil)
+        #expect(WaterLayout.bottomRow(big: .week, weekOut: false, fiveNote: note, weekReset: nil, now: designNow, formatting: fmt) == nil)
     }
 
     @Test func raysFollowTheCardWidthAndDepth() {
@@ -77,12 +115,6 @@ import Testing
         #expect(WaterLayout.rayCount(width: 248, depth: 20) == 3)
         #expect(WaterLayout.rayCount(width: 248, depth: 50) == 5)
         #expect(WaterLayout.rayCount(width: 30, depth: 20) == 2)
-    }
-
-    @Test func theWeekResetLine() {
-        let reset = local(2026, 10, 9, 4)
-        #expect(WaterLayout.weekResetLine(reset: reset, now: designNow, formatting: fmt) == "7d ↺ Fri 4 AM")
-        #expect(WaterLayout.weekResetLine(reset: nil, now: designNow, formatting: fmt) == nil)
     }
 }
 
@@ -121,20 +153,6 @@ import Testing
         #expect(abs(WaterMotion.slosh(0) - WaterMotion.sloshPeak) < 1e-9)
         #expect(abs(WaterMotion.slosh(WaterMotion.sloshDuration) - 1) < 0.05)
         #expect(WaterMotion.slosh(50) == 1)
-    }
-
-    @Test func aWaveNeverRisesAboveTheBand() {
-        for ys in stride(from: 62.0, through: 82, by: 0.5) {
-            for mult in [1.0, 2.6] {
-                for (amp, lift) in [(2.0, 3.4), (2.3, 0.0)] {
-                    let w = WaterMotion.wave(amp: amp, lift: lift, multiplier: mult, surface: ys, bandTop: 62)
-                    #expect(ys - w.lift - w.amp / 2 >= 62 - 1e-9)
-                    #expect(w.amp >= 0 && w.lift >= 0)
-                }
-            }
-        }
-        // Plenty of room: the amplitude is the base times the multiplier.
-        #expect(WaterMotion.wave(amp: 2, lift: 3.4, multiplier: 2.6, surface: 90, bandTop: 62).amp == 5.2)
     }
 
     @Test func driftEasesInAndOutOverHalfASecond() {
