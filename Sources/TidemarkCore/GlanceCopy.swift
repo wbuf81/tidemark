@@ -40,16 +40,16 @@ public enum GlanceCopy {
         case .offline:
             return GlanceMessage(title: "Can’t reach claude.ai", detail: "No connection · trying again every minute", narrow: "Offline", action: "Retry")
         case .refused:
-            return GlanceMessage(title: "claude.ai refused the request", detail: "Access refused · trying again soon", narrow: "Error", action: "Retry")
+            return GlanceMessage(title: "claude.ai refused the request", detail: "Access refused · trying again soon", narrow: "Refused", action: "Retry")
         case .http(let code):
             return GlanceMessage(title: "claude.ai answered with an error (\(code))", detail: "Trying again soon",
-                                 narrow: "Error", action: "Retry")
+                                 narrow: "\(code)", action: "Retry")
         case .blocked:
             return GlanceMessage(title: "Blocked by a bot check", detail: "claude.ai’s bot check stopped Tidemark",
                                  narrow: "Blocked", action: "Retry")
         case .changedShape:
             return GlanceMessage(title: "claude.ai changed how it answers", detail: "Tidemark can’t read its usage page yet",
-                                 narrow: "Error", action: "Retry")
+                                 narrow: "Changed", action: "Retry")
         case .noWeeklyLimit:
             return noWeeklyLimit
         }

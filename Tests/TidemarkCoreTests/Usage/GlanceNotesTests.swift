@@ -175,10 +175,10 @@ import Testing
     @Test func problemWords() {
         let cases: [(RefreshProblem, String, String, String)] = [
             (.offline, "Can’t reach claude.ai", "No connection · trying again every minute", "Offline"),
-            (.refused, "claude.ai refused the request", "Access refused · trying again soon", "Error"),
-            (.http(503), "claude.ai answered with an error (503)", "Trying again soon", "Error"),
+            (.refused, "claude.ai refused the request", "Access refused · trying again soon", "Refused"),
+            (.http(503), "claude.ai answered with an error (503)", "Trying again soon", "503"),
             (.blocked, "Blocked by a bot check", "claude.ai’s bot check stopped Tidemark", "Blocked"),
-            (.changedShape(details: ""), "claude.ai changed how it answers", "Tidemark can’t read its usage page yet", "Error"),
+            (.changedShape(details: ""), "claude.ai changed how it answers", "Tidemark can’t read its usage page yet", "Changed"),
             (.noWeeklyLimit, "This account has no weekly limit", "claude.ai shows no weekly limit for this sign-in", "No limit"),
         ]
         for (problem, title, detail, narrow) in cases {
@@ -197,6 +197,15 @@ import Testing
         #expect(GlanceCopy.noPlans.title == "No plans on this account")
         #expect(GlanceCopy.noPlans.detail == "claude.ai shows no usage for this sign-in")
         #expect(["Offline", "Signed out", "Blocked", "Error", "Loading…"].allSatisfy { $0.count <= 11 })
+    }
+
+    // The narrow strip has only one word, so each failure gets its own.
+    @Test func narrowStripWordsDifferByError() {
+        #expect(GlanceCopy.problem(.refused).narrow == "Refused")
+        #expect(GlanceCopy.problem(.http(503)).narrow == "503")
+        #expect(GlanceCopy.problem(.changedShape(details: "")).narrow == "Changed")
+        #expect(GlanceCopy.problem(.offline).narrow == "Offline")
+        #expect(GlanceCopy.problem(.blocked).narrow == "Blocked")
     }
 
     @Test func notchWordsAreTheSameShortWords() {
