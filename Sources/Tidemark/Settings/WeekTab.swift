@@ -35,6 +35,9 @@ struct WeekTab: View {
                                 caption: "Reads ~/Library/Application Support/Claude/local-agent-mode-sessions",
                                 isOn: $settings.sources.desktopCowork)
             }
+            // Until the sources are chosen nothing is read, so none of these is in effect: they show dimmed, and
+            // choosing (the row above) turns them on.
+            .disabled(!settings.sourcesChosen)
             Section("Calendar") {
                 Picker("Week starts on", selection: $settings.weekStart) {
                     ForEach(Self.weekStarts, id: \.0) { Text($0.1).tag($0.0) }

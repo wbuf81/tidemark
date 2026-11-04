@@ -40,6 +40,8 @@ struct NotificationsTab: View {
                 Toggle("When Claude Code’s plan runs low", isOn: $settings.notifyRed)
                 Toggle("If claude.ai signs you out", isOn: $settings.notifySignedOut)
             }
+            // macOS shows none of them while notifications are denied, so the switches show dimmed.
+            .disabled(hub.notifications == .denied)
         }
         .formStyle(.grouped)
     }
