@@ -138,6 +138,7 @@ public enum Copy {
             return Today(main: "This week hasn’t started. Nothing is used yet.", warning: nil)
         }
         let resetText = formatting.dayTime(reset, now: now)
+        if r.weekLeft <= 0 { return Today(main: "Out until \(resetText).", warning: nil) }
         if r.weekLeft < t.redWeekLeft {
             var main = "Only \(Formatting.percent(r.weekLeft)) left until \(resetText)"
             if f.pacePerHour > 0 { main += ", about \(hours(r.weekLeft / f.pacePerHour)) at your recent pace" }
@@ -162,6 +163,7 @@ public enum Copy {
     }
 
     static func hours(_ h: Double) -> String {
-        h < 1 ? "\(max(Int(h * 60), 1)) minutes" : "\(Int(h.rounded())) hours"
+        func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        return h < 1 ? unit(max(Int(h * 60), 1), "minute") : unit(Int(h.rounded()), "hour")
     }
 }

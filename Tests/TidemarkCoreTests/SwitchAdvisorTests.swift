@@ -57,6 +57,16 @@ func advise(_ orgs: [OrgStatus], cc: String? = "personal") -> Advice? {
                 == "Claude Code is on Lighthouse Co, which isn’t shown here. Turn it on in Settings to follow it.")
     }
 
+    // A plan with nothing left says it is out; nearly out is for a little left.
+    @Test func reasonSaysOutWhenTheWeekIsGone() {
+        func reason(week: Double) -> String? {
+            advise([status(personal, .primary, week: 60, reset: friday4am),
+                    status(harbor, .overflow, week: week, reset: monday9am)], cc: "harbor")?.reason
+        }
+        #expect(reason(week: 100) == "Harbor Labs is out")
+        #expect(reason(week: 96) == "Harbor Labs is nearly out")
+    }
+
     @Test func busyPrimarySessionMovesToOverflow() {
         let orgs = [
             status(personal, .primary, week: 60, reset: friday4am, session: 85, sessionReset: designNow.addingTimeInterval(1.5 * 3600)),

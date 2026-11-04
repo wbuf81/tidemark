@@ -23,6 +23,21 @@ import Testing
         #expect(today.warning == nil)
     }
 
+    // Nothing left: no "0% left, about 1 minutes", just when it is back.
+    @Test func todayForAnOutOrgSaysItIsOut() {
+        let out = reading(org: "harbor", week: 100, weekResetsAt: local(2026, 10, 12, 9))
+        let today = Copy.today(out, forecast: forecast(out), now: designNow, formatting: fmt)
+        #expect(today.main == "Out until Mon 12 Oct, 9 AM.")
+        #expect(today.warning == nil)
+    }
+
+    @Test func hoursAreSingularWhenOne() {
+        #expect(Copy.hours(0.01) == "1 minute")
+        #expect(Copy.hours(0.5) == "30 minutes")
+        #expect(Copy.hours(1) == "1 hour")
+        #expect(Copy.hours(7) == "7 hours")
+    }
+
     @Test func todayWhenResetComesBeforeMidnight() {
         let r = reading(week: 70, weekResetsAt: local(2026, 10, 6, 16))
         let today = Copy.today(r, forecast: forecast(r), now: designNow, formatting: fmt)

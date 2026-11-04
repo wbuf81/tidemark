@@ -84,7 +84,7 @@ public enum SwitchAdvisor {
     static func reason(current: OrgStatus, best: OrgStatus, now: Date, formatting: Formatting, _ t: Thresholds) -> String {
         let name = current.org.name
         if current.state == .out, current.reading.weekLeft < t.eligibleWeekLeft {
-            return "\(name) is nearly out"
+            return current.reading.weekLeft <= 0 ? "\(name) is out" : "\(name) is nearly out"
         }
         if current.reading.session >= t.eligibleSessionBelow {
             let busy = "\(name) 5h at \(Formatting.percent(current.reading.session))"
