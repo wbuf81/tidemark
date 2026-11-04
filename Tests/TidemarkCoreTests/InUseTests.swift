@@ -13,9 +13,21 @@ import Testing
     }
 
     func inUse(latest: Reading? = nil, previous: Reading? = nil, claudeCodeOrg: String? = nil,
-               activeAgo: TimeInterval? = nil, stale: Bool = false, now: Date = designNow) -> Bool {
+               activeAgo: TimeInterval? = nil, mood: CodeMood? = nil, stale: Bool = false, now: Date = designNow) -> Bool {
         InUse.isInUse(org: "personal", latest: latest, previous: previous, claudeCodeOrg: claudeCodeOrg,
-                      claudeCodeActiveAt: activeAgo.map { now.addingTimeInterval(-$0) }, stale: stale, now: now)
+                      claudeCodeActiveAt: activeAgo.map { now.addingTimeInterval(-$0) }, mood: mood, stale: stale, now: now)
+    }
+
+    /// Claude Code's own status counts, as it does for the menu-bar battery: thinking or working on this plan is in use
+    /// even when no transcript write has been seen (the owner's live check: the battery bubbled, the water stayed still).
+    @Test func claudeCodeThinkingOrWorkingOnThisOrgCounts() {
+        #expect(inUse(claudeCodeOrg: "personal", mood: .thinking))
+        #expect(inUse(claudeCodeOrg: "personal", mood: .tool))
+        #expect(!inUse(claudeCodeOrg: "personal", mood: .idle))
+        #expect(!inUse(claudeCodeOrg: "personal", mood: .permission))
+        #expect(!inUse(claudeCodeOrg: "personal", mood: .done))
+        #expect(!inUse(claudeCodeOrg: "harbor", mood: .tool))
+        #expect(!inUse(claudeCodeOrg: "personal", mood: .tool, stale: true))
     }
 
     @Test func claudeCodeWorkingOnThisOrg() {
