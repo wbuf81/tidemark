@@ -214,17 +214,28 @@ public enum TideSlotLayout {
         }
     }
 
+    /// How much taller the name row is with Claude Code's chip in it (the capsule or the badge, about 18 pt)
+    /// than with the name alone (12).
+    static let chipExtra = 6.0
+    /// The least padding the 5-hour row's drop allows when the chip makes the name row taller: the row stays
+    /// at 72 pt Dock icons (70.7 of room) and goes at an auto-hiding Dock's 66.7.
+    static let chipLeast = 2.5
+
     /// How a slot fits `room` points of height (the widget's height divided by its text scale). The Dock's
     /// icon size sets it: about 82 for 48 pt icons, 73.5 for 64, 70.7 for 72, and 66.7 for an auto-hiding
-    /// Dock. Padding gives way first (down to 3.5), then the 5-hour row goes.
-    public static func fit(_ form: Form, room: Double) -> Fit {
+    /// Dock. Padding gives way first (down to 3.5), then the 5-hour row goes. `chip` says the name row
+    /// carries Claude Code's chip, which makes it taller, so the row goes sooner.
+    public static func fit(_ form: Form, room: Double, chip: Bool = false) -> Fit {
         let desired = form == .full ? 9.0 : 8.0
         let least = 3.5
         let with = content(form, fiveHour: true)
+        let extra = chip && form != .xs ? chipExtra : 0
         if room >= with + 2 * desired { return Fit(padding: desired, fiveHour: true) }
         if form == .xs { return Fit(padding: max((room - with) / 2, least), fiveHour: false) }
-        if room >= with + 2 * least { return Fit(padding: (room - with) / 2, fiveHour: true) }
-        let without = content(form, fiveHour: false)
+        if room >= with + 2 * least, extra == 0 || room >= with + extra + 2 * chipLeast {
+            return Fit(padding: (room - with) / 2, fiveHour: true)
+        }
+        let without = content(form, fiveHour: false) + (form == .full ? extra : 0)
         return Fit(padding: min(desired, max((room - without) / 2, least)), fiveHour: false)
     }
 

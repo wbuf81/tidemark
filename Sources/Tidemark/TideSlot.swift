@@ -142,7 +142,7 @@ struct TideSlotView: View {
     private func content(_ tide: TideInfo?, old: Bool, mood: CodeMood?, room: CGFloat) -> some View {
         let p = TidePalette.for(scheme)
         let state = model.state(for: org)
-        let fit = TideSlotLayout.fit(form, room: Double(room))
+        let fit = TideSlotLayout.fit(form, room: Double(room), chip: mood != nil)
         if let glance = model.glance(for: org), let tide {
             switch form {
             case .xs: xs(glance, state, old, mood, p, fit)
@@ -164,13 +164,30 @@ struct TideSlotView: View {
     private func nameRow(_ state: PlanState?, _ old: Bool, _ mood: CodeMood?, initialOnly: Bool = false, _ p: TidePalette) -> some View {
         HStack(spacing: 5 * k) {
             StateShape(state, hollow: old, size: 7 * k)
-            Text((initialOnly ? String(org.name.prefix(1)) : org.name).uppercased())
-                .font(Theme.font(10 * k, .semibold)).tracking(0.7 * k)
-                .foregroundStyle(p.dim).lineLimit(1).truncationMode(.tail)
+            planName((initialOnly ? String(org.name.prefix(1)) : org.name).uppercased(), p)
             Spacer(minLength: 0)
             if let mood, !initialOnly {
                 StatusChip(mood: mood, compact: !(form == .full && TideSlotLayout.chipInline(slot: Double(slot))), scale: k)
             }
+        }
+    }
+
+    /// The plan's name in tracked capitals. In the narrow form (the strip's) a name that doesn't fit tightens its
+    /// tracking, then scales down to 0.8, and only then truncates.
+    private func nameText(_ name: String, tracking: CGFloat, _ p: TidePalette) -> some View {
+        Text(name).font(Theme.font(10 * k, .semibold)).tracking(tracking * k).foregroundStyle(p.dim)
+    }
+
+    @ViewBuilder
+    private func planName(_ name: String, _ p: TidePalette) -> some View {
+        if form == .narrow {
+            ViewThatFits(in: .horizontal) {
+                nameText(name, tracking: 0.7, p).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                nameText(name, tracking: 0.2, p).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                nameText(name, tracking: 0.2, p).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.tail)
+            }
+        } else {
+            nameText(name, tracking: 0.7, p).lineLimit(1).truncationMode(.tail)
         }
     }
 

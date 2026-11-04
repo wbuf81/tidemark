@@ -293,4 +293,18 @@ import Testing
         #expect(full.fiveHour)
         #expect(near(full.height(for: .full), 66.7, 0.001))
     }
+
+    // The chip makes the name row taller (about 18 pt, not 12), so at an auto-hiding Dock's 66.7 the row
+    // would be cut off: it goes. Everywhere else the chip changes nothing.
+    @Test func fullDropsTheFiveHourRowWhenTheChipMakesItTooTall() {
+        let tight = TideSlotLayout.fit(.full, room: 66.7, chip: true)
+        #expect(tight.fiveHour == false)
+        #expect(tight.padding >= 3.5)
+        #expect(tight.height(for: .full) + TideSlotLayout.chipExtra <= 66.7 + 0.001)
+        for room in [70.7, 73.5, 82, 90, 110] {
+            #expect(TideSlotLayout.fit(.full, room: room, chip: true).fiveHour, "room \(room)")
+            #expect(TideSlotLayout.fit(.full, room: room, chip: true) == TideSlotLayout.fit(.full, room: room))
+        }
+        #expect(TideSlotLayout.fit(.full, room: 66.7, chip: false).fiveHour)
+    }
 }
