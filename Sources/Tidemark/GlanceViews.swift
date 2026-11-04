@@ -72,22 +72,30 @@ struct MessageCard: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        // Inset 12 pt top and bottom: when the title takes two lines, the second line under it goes, so the button stays whole.
+        ViewThatFits(in: .vertical) {
+            stack(detail: true)
+            stack(detail: false)
+        }
+        .padding(.horizontal, 14 * k).padding(.vertical, 12 * k)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func stack(detail: Bool) -> some View {
         let p = TidePalette.for(scheme)
-        VStack(alignment: .leading, spacing: 4 * k) {
+        return VStack(alignment: .leading, spacing: 4 * k) {
             HStack(spacing: 6 * k) {
                 StateShape(nil, size: 11 * k)
                 Text(message.title).font(Theme.font(12.5 * k, .bold)).foregroundStyle(p.fg)
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
-            if !message.detail.isEmpty {
+            if detail, !message.detail.isEmpty {
                 Text(message.detail).font(Theme.font(11.5 * k)).foregroundStyle(p.dim)
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
             if let action = message.action { ActionChip(title: action, k: k, action: perform).padding(.top, 2 * k) }
         }
-        .padding(.horizontal, 14 * k)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     private func perform() {
