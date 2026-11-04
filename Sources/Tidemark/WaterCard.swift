@@ -23,7 +23,8 @@ struct WaterPalette {
     static let light = WaterPalette(
         faceTop: hx(0xFFFFFF), faceBottom: hx(0xF0F4F8), border: hx(0x0F172A, 0.08), highlight: .white,
         fg: hx(0x0B1220), dim: hx(0x566172), redInk: hx(0xB83A2E),
-        top: hx(0xA9DEFF), mid: hx(0x57ABF8), bottom: hx(0x2E69E0), back: hx(0xBFE1FF), glow: hx(0xA4C6FF), crest: .white,
+        // Deeper than the mockup's #A9DEFF top: white words sit on this water, and the pale top left them at about 1.6:1.
+        top: hx(0x5AA8F5), mid: hx(0x3A86EE), bottom: hx(0x2A5FD8), back: hx(0xBFE1FF), glow: hx(0xA4C6FF), crest: .white,
         backOpacity: 0.55, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.13)
 
     static func `for`(_ scheme: ColorScheme) -> WaterPalette { scheme == .dark ? .dark : .light }
