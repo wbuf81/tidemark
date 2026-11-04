@@ -13,18 +13,23 @@ struct LimitsOffCardsView: View {
     var stackedWidth: CGFloat? = nil
     /// The cards' height in points at text size 1; nil fills the room it is given.
     var height: CGFloat? = nil
+    /// The window is on screen (see `MotionGate`): the sky's gentle motion stops when it is not.
+    var windowRuns = true
+    @Environment(\.renderSkyBand) private var renderBand
 
     var body: some View {
         let mood = model.codeMood ?? .idle
         let gap = CGFloat(WaterLayout.gap) * k
-        let status = StatusCardView(mood: mood, k: k, darkFace: darkFace)
+        let band = model.skyBand(render: renderBand)
+        let moves = model.settings.idleMotion && windowRuns
+        let status = StatusCardView(mood: mood, k: k, darkFace: darkFace, sky: band, moves: moves)
         let week = model.showsWeekCard ? model.week : nil
         if let width = stackedWidth {
             VStack(spacing: gap) {
                 status.frame(width: width * k, height: (height ?? CGFloat(LimitsOffCards.height)) * k)
                 if let week {
                     WeekCardView(week: week, now: model.now, k: k, darkFace: darkFace, compact: width < WaterLayout.compactBelow,
-                                 open: { actions.openWindow(.week, nil) })
+                                 sky: band, moves: moves, open: { actions.openWindow(.week, nil) })
                         .frame(width: width * k, height: (height ?? CGFloat(LimitsOffCards.height)) * k)
                 }
             }
@@ -33,7 +38,7 @@ struct LimitsOffCardsView: View {
                 status.frame(width: CGFloat(LimitsOffCards.statusWidth) * k)
                 if let week {
                     WeekCardView(week: week, now: model.now, k: k, darkFace: darkFace, compact: false,
-                                 open: { actions.openWindow(.week, nil) })
+                                 sky: band, moves: moves, open: { actions.openWindow(.week, nil) })
                         .frame(width: CGFloat(LimitsOffCards.weekWidth) * k)
                 }
             }
@@ -51,14 +56,18 @@ struct StatusCardView: View {
     let mood: CodeMood
     let k: CGFloat
     var darkFace = false
+    /// The sky behind the card (nil: the plain face), and whether it moves gently.
+    var sky: SkyBand? = nil
+    var moves = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let p = WaterPalette.for(darkFace ? .dark : scheme)
+        let p = WaterPalette.card(sky: sky, scheme: scheme, dark: darkFace)
         let attention = mood == .permission
         let ink = attention ? (darkFace || scheme == .dark ? Color(.sRGB, red: 0.49, green: 0.71, blue: 0.98) : Color(.sRGB, red: 0.11, green: 0.31, blue: 0.85)) : p.fg
         ZStack {
-            WaterFace(k: k, dark: darkFace)
+            WaterFace(k: k, dark: darkFace, sky: sky)
+            if let sky { SkyLayerView(band: sky, plan: "status", k: k, moves: moves) }
             VStack(spacing: 4 * k) {
                 StatusGlyph(mood, size: 22 * k, ink: ink)
                 Text(mood.word).font(.system(size: 12.5 * k, weight: .semibold)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
@@ -81,18 +90,22 @@ struct WeekCardView: View {
     var darkFace = false
     /// The strip's narrow card: no project on the right, thinner columns.
     var compact = false
+    /// The sky behind the card (nil: the plain face), and whether it moves gently.
+    var sky: SkyBand? = nil
+    var moves = false
     let open: () -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let p = WaterPalette.for(darkFace ? .dark : scheme)
+        let p = WaterPalette.card(sky: sky, scheme: scheme, dark: darkFace)
         let calendar = Calendar.current
         let old = week.isStale(now: now) || week.isPast(now: now, calendar: calendar)
         let columns = week.columns(now: now, calendar: calendar)
         let hours = WeekSummary.shortHours(week.week.seconds)
         let unit = String(hours.suffix(1))
         ZStack(alignment: .topLeading) {
-            WaterFace(k: k, dark: darkFace)
+            WaterFace(k: k, dark: darkFace, sky: sky)
+            if let sky { SkyLayerView(band: sky, plan: "week", k: k, moves: moves) }
             Canvas { ctx, size in draw(&ctx, size: size, columns: columns, p: p) }
                 .clipShape(RoundedRectangle(cornerRadius: 16 * k, style: .continuous))
                 .accessibilityHidden(true)

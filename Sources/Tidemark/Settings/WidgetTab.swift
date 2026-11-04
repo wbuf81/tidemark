@@ -25,6 +25,7 @@ struct WidgetTab: View {
         Form {
             Section("Display") {
                 if settings.displayMode == .notch { notch } else { widget }
+                skyChoices
             }
             Section("In use") {
                 Toggle("Bubbles while Claude Code works", isOn: $settings.bubblesWhileWorking)
@@ -90,6 +91,18 @@ struct WidgetTab: View {
                     }
                 }
             }
+        }
+    }
+
+    /// The sky and the gentle motion, on every water card (the bar, the strip, the notch and the details card).
+    @ViewBuilder private var skyChoices: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Sky follows the time of day", isOn: $settings.skyFollowsTime)
+            Caption("Dawn, day, sunset or night behind the water, with the sun or moon")
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Gentle motion when idle", isOn: $settings.idleMotion)
+            Caption("Slow waves, a twinkle and a glint; working is livelier. Reduce Motion stills it")
         }
     }
 

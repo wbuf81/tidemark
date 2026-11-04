@@ -14,6 +14,14 @@ struct WaterPalette {
     let backOpacity: Double
     let amber, red: Color
     let stateGlow: Double
+    /// The sky's middle colour (the face then runs top, mid at 55%, bottom), and the band this palette is for.
+    var faceMid: Color? = nil
+    var band: SkyBand? = nil
+
+    var faceGradient: Gradient {
+        guard let faceMid else { return Gradient(colors: [faceTop, faceBottom]) }
+        return Gradient(stops: [.init(color: faceTop, location: 0), .init(color: faceMid, location: 0.55), .init(color: faceBottom, location: 1)])
+    }
 
     static let dark = WaterPalette(
         faceTop: hx(0x181E2C), faceBottom: hx(0x0D121B), border: .white.opacity(0.11), highlight: .white.opacity(0.07),
@@ -28,6 +36,138 @@ struct WaterPalette {
         backOpacity: 0.55, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.13)
 
     static func `for`(_ scheme: ColorScheme) -> WaterPalette { scheme == .dark ? .dark : .light }
+
+    // The round 20 mockup's `W20` (the sky, the ink) and `W12PAL` (the water) for each band.
+    private static let lightEdge = (border: hx(0x0F172A, 0.08), highlight: Color.white)
+    private static let darkEdge = (border: Color.white.opacity(0.11), highlight: Color.white.opacity(0.07))
+
+    static let dawn = WaterPalette(
+        faceTop: hx(0xF2C3C3), faceBottom: hx(0xFFE8CF), border: lightEdge.border, highlight: lightEdge.highlight,
+        fg: hx(0x2B1F2C), dim: hx(0x3E2C3C, 0.72), redInk: hx(0xB83A2E),
+        top: hx(0xA9C6EE), mid: hx(0x6A95DD), bottom: hx(0x3A5EC0), back: hx(0xFFD7C4), glow: hx(0xFFC2A8), crest: hx(0xFFF2E8),
+        backOpacity: 0.5, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.15, faceMid: hx(0xFADBCB), band: .dawn)
+    static let day = WaterPalette(
+        faceTop: hx(0x98C8FF), faceBottom: hx(0xE3F1FF), border: lightEdge.border, highlight: lightEdge.highlight,
+        fg: hx(0x0B1220), dim: hx(0x43506A), redInk: hx(0xB83A2E),
+        top: hx(0x5AA8F5), mid: hx(0x3A86EE), bottom: hx(0x2A5FD8), back: hx(0xBFE1FF), glow: hx(0xA4C6FF), crest: .white,
+        backOpacity: 0.55, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.13, faceMid: hx(0xC9E5FF), band: .day)
+    static let sunset = WaterPalette(
+        faceTop: hx(0x352B6A), faceBottom: hx(0xEE8A5C), border: darkEdge.border, highlight: darkEdge.highlight,
+        fg: hx(0xFFF4EC), dim: hx(0xFFEADE, 0.8), redInk: hx(0xFF8E7E),
+        top: hx(0xE2968A), mid: hx(0x8459AE), bottom: hx(0x2B3590), back: hx(0xFFB088), glow: hx(0xFF946A), crest: hx(0xFFE1CC),
+        backOpacity: 0.42, amber: hx(0xF5A524), red: hx(0xF2584A), stateGlow: 0.2, faceMid: hx(0x9C4C7C), band: .sunset)
+    static let night = WaterPalette(
+        faceTop: hx(0x04060F), faceBottom: hx(0x18214B), border: darkEdge.border, highlight: darkEdge.highlight,
+        fg: hx(0xEEF2FF), dim: hx(0xDCE2FF, 0.68), redInk: hx(0xFF8E7E),
+        top: hx(0x3D61B6), mid: hx(0x21408C), bottom: hx(0x0C1B52), back: hx(0x7E9FE6), glow: hx(0x5C7FE0), crest: hx(0xD3DEFF),
+        backOpacity: 0.3, amber: hx(0xF5A524), red: hx(0xF2584A), stateGlow: 0.2, faceMid: hx(0x0C1330), band: .night)
+
+    static func sky(_ band: SkyBand) -> WaterPalette {
+        switch band {
+        case .dawn: dawn
+        case .day: day
+        case .sunset: sunset
+        case .night: night
+        }
+    }
+
+    /// The palette a card draws in: the sky's when it follows the time, else the theme's (the notch's always dark).
+    static func card(sky: SkyBand?, scheme: ColorScheme, dark: Bool = false) -> WaterPalette {
+        sky.map { WaterPalette.sky($0) } ?? .for(dark ? .dark : scheme)
+    }
+}
+
+/// The sun or moon: where it sits (points from the card's right edge, and down), its size, its colour and its halo's.
+struct SkyOrb {
+    let fromRight: Double, y: Double, radius: Double
+    let color: Color, glow: Color
+
+    static func of(_ band: SkyBand) -> SkyOrb {
+        switch band {
+        case .dawn: SkyOrb(fromRight: 17, y: 17, radius: 6, color: hx(0xFFD49E), glow: hx(0xFFB48A))
+        case .day: SkyOrb(fromRight: 15, y: 11, radius: 5, color: hx(0xFFF8DC), glow: hx(0xFFFFFF))
+        case .sunset: SkyOrb(fromRight: 18, y: 19, radius: 7, color: hx(0xFFB36E), glow: hx(0xFF8650))
+        case .night: SkyOrb(fromRight: 15, y: 12, radius: 5, color: hx(0xF3EFDF), glow: hx(0xC9D6FF))
+        }
+    }
+}
+
+/// Where a render says the clock is, for the pictures only: nil (the app) reads the Mac's clock.
+private struct RenderSkyBandKey: EnvironmentKey {
+    static let defaultValue: SkyBand? = nil
+}
+
+extension EnvironmentValues {
+    var renderSkyBand: SkyBand? {
+        get { self[RenderSkyBandKey.self] }
+        set { self[RenderSkyBandKey.self] = newValue }
+    }
+}
+
+enum SkyBands {
+    /// The band a card draws, or nil when the sky is off: the render's, else `now` on the Mac's own clock.
+    static func current(on: Bool, now: Date, render: SkyBand?) -> SkyBand? {
+        on ? (render ?? SkyTime.band(at: now, calendar: .current)) : nil
+    }
+}
+
+/// The sun or moon with its halo, and the stars, drawn in a card's own points (the context already scaled).
+enum SkyDrawing {
+    static func draw(_ ctx: inout GraphicsContext, band: SkyBand, plan: String, width w: CGFloat, time: Double) {
+        let orb = SkyOrb.of(band)
+        for star in SkyMotion.stars(plan: plan, count: SkyTime.starCount(band), width: Double(w)) {
+            let r = CGFloat(star.radius)
+            let rect = CGRect(x: CGFloat(star.x) - r, y: CGFloat(star.y) - r, width: r * 2, height: r * 2)
+            ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(SkyMotion.twinkle(time: time, period: star.period, phase: star.phase))))
+        }
+        let x = w - CGFloat(orb.fromRight), y = CGFloat(orb.y), r = CGFloat(orb.radius)
+        let halo = SkyMotion.halo(time: time)
+        var h = ctx
+        h.translateBy(x: x, y: y)
+        h.scaleBy(x: CGFloat(halo.scale), y: CGFloat(halo.scale))
+        h.opacity = halo.opacity
+        let reach = r * 3.2
+        h.fill(Path(ellipseIn: CGRect(x: -reach, y: -reach, width: reach * 2, height: reach * 2)),
+               with: .radialGradient(Gradient(colors: [orb.glow.opacity(0.75), orb.glow.opacity(0)]), center: .zero, startRadius: 0, endRadius: reach))
+        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(orb.color))
+        if band == .night {   // a crescent: the moon with the sky's colour over one side
+            let c = r - 0.3
+            ctx.fill(Path(ellipseIn: CGRect(x: x + 2.2 - c, y: y - 1.4 - c, width: c * 2, height: c * 2)), with: .color(hx(0x060918)))
+        }
+    }
+}
+
+/// The sky for a card that has no water of its own (the limits-off cards): its sun or moon and stars, still or gently
+/// moving.
+struct SkyLayerView: View {
+    let band: SkyBand
+    let plan: String
+    let k: CGFloat
+    /// The card's window is on screen and gentle motion is on.
+    let moves: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.renderStyle) private var renderStyle
+
+    var body: some View {
+        if moves, !reduceMotion, renderStyle == .live {
+            TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
+                sky(time: context.date.timeIntervalSinceReferenceDate)
+            }
+        } else {
+            sky(time: SkyMotion.stillTime)
+        }
+    }
+
+    private func sky(time: Double) -> some View {
+        Canvas { ctx, size in
+            var c = ctx
+            c.scaleBy(x: k, y: k)
+            SkyDrawing.draw(&c, band: band, plan: plan, width: size.width / k, time: time)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16 * k, style: .continuous))
+        .accessibilityHidden(true)
+    }
 }
 
 /// The card's face: a rounded tile with its border and a 1 pt highlight along the top. Corner radius 16 at size 1
@@ -37,12 +177,14 @@ struct WaterFace: View {
     var radius: CGFloat = 16
     /// Draw in the dark face whatever the theme is (the notch is always black).
     var dark = false
+    /// The sky's band when the card follows the time of day: its face replaces the plain one.
+    var sky: SkyBand? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let p = WaterPalette.for(dark ? .dark : scheme)
+        let p = WaterPalette.card(sky: sky, scheme: scheme, dark: dark)
         let shape = RoundedRectangle(cornerRadius: radius * k, style: .continuous)
-        shape.fill(LinearGradient(colors: [p.faceTop, p.faceBottom], startPoint: .top, endPoint: .bottom))
+        shape.fill(LinearGradient(gradient: p.faceGradient, startPoint: .top, endPoint: .bottom))
             .overlay(shape.strokeBorder(LinearGradient(colors: [p.highlight, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)),
                                         lineWidth: 1).padding(1))
             .overlay(shape.strokeBorder(p.border, lineWidth: 1))
@@ -281,20 +423,6 @@ struct MotionGateReader: NSViewRepresentable {
 
 // MARK: Drawing
 
-private struct SeededRandom {
-    var state: UInt64
-    init(_ text: String) {
-        state = text.utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
-    }
-    mutating func next() -> Double {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
-    }
-}
-
 /// What the canvas draws, as plain values.
 struct WaterSpec {
     var plan: String
@@ -313,6 +441,13 @@ struct WaterSpec {
     /// Bubbles rise (Claude Code is using the plan), or sit still at fixed places (renders, Reduce Motion).
     var bubbles: Bool
     var burst: Double?
+    /// The sky behind the water (nil: the plain card), and the moment in seconds the sky's motion is at.
+    var band: SkyBand? = nil
+    var time = SkyMotion.stillTime
+    /// The waves drift and sway on their own, by `time`.
+    var idleWaves = false
+    /// How far down the card's words reach (the sun's or moon's path on the water starts under them).
+    var wordsBottom = 59.0
 }
 
 enum WaterDrawing {
@@ -341,10 +476,21 @@ enum WaterDrawing {
     private static func surface(_ s: WaterSpec) -> CGFloat {
         CGFloat(WaterLayout.surface(height: Double(s.height), used: s.level))
     }
-    /// The waves' height also swings with the chop while Claude Code works (1 when the water is still).
-    private static func chop(_ s: WaterSpec) -> Double { WaterMotion.amplitudeFactor(clock: s.clock, rate: s.intensity) }
+    /// The waves' height: the idle sway at rest, the chop while Claude Code works, gliding between as it starts and stops
+    /// (1 when the water is still).
+    private static func chop(_ s: WaterSpec) -> Double {
+        let sway = s.idleWaves ? SkyMotion.sway(time: s.time) : 1
+        return SkyMotion.waveHeight(sway: sway, chop: WaterMotion.chop(clock: s.clock), rate: s.intensity)
+    }
     private static func frontAmplitude(_ s: WaterSpec) -> CGFloat { CGFloat(2.3 * s.sloshMultiplier * chop(s)) }
-    private static func frontStart(_ s: WaterSpec) -> CGFloat { -56 - CGFloat(fraction(WaterMotion.frontPhase(clock: s.clock))) * 56 }
+    /// Both waves drift at their idle pace, and Claude Code working adds its own on top, so starting or stopping never jumps.
+    private static func frontPeriods(_ s: WaterSpec) -> Double {
+        WaterMotion.frontPhase(clock: s.clock) + (s.idleWaves ? SkyMotion.frontPhase(time: s.time) : 0)
+    }
+    private static func backPeriods(_ s: WaterSpec) -> Double {
+        WaterMotion.backPhase(clock: s.clock) + (s.idleWaves ? SkyMotion.backPhase(time: s.time) : 0)
+    }
+    private static func frontStart(_ s: WaterSpec) -> CGFloat { -56 - CGFloat(fraction(frontPeriods(s))) * 56 }
 
     /// The front wave's region in the spec's own points: below the line (the water) or above it (the air). The
     /// canvas and the text masks both come from here, so the split follows the drawn wave exactly.
@@ -354,11 +500,57 @@ enum WaterDrawing {
         return closed(line, from: x0, deep: water ? s.height + 30 : -30)
     }
 
+    /// Whether the water brims: a full plan (or one that is out) gets a shimmering top edge and a red glow, not a glint.
+    private static func brims(_ s: WaterSpec) -> Bool { s.band != nil && !s.old && s.level >= 99.5 }
+
+    /// Inside the water: the sun's or moon's path as short flickering dashes in the open water under the words, and
+    /// when the plan is full the red glow rising from the floor.
+    private static func skyOnWater(_ water: inout GraphicsContext, _ s: WaterSpec, band: SkyBand, surface ys: CGFloat, depth: CGFloat) {
+        let orb = SkyOrb.of(band)
+        let orbX = Double(s.width) - orb.fromRight
+        let top = SkyMotion.glitterTop(wordsBottom: s.wordsBottom)
+        for d in SkyMotion.glitter(plan: s.plan, orbX: orbX, top: top, surface: Double(ys), height: Double(s.height)) {
+            let rect = CGRect(x: d.x - d.width / 2, y: d.y, width: d.width, height: 1)
+            water.fill(Path(roundedRect: rect, cornerRadius: 0.5),
+                       with: .color(orb.color.opacity(SkyMotion.flicker(time: s.time, period: d.period, phase: d.phase))))
+        }
+        if brims(s) {
+            var glow = water
+            glow.opacity = SkyMotion.redGlow(time: s.time)
+            glow.translateBy(x: s.width / 2, y: s.height + 8)
+            glow.scaleBy(x: s.width * 0.75, y: 34)
+            glow.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)),
+                      with: .radialGradient(Gradient(colors: [hx(0xFF4A3A, 0.55), hx(0xFF4A3A, 0)]), center: .zero, startRadius: 0, endRadius: 1))
+        }
+    }
+
+    /// The front wave's height at `x`, for what rides along its crest.
+    private static func crest(_ s: WaterSpec, at x: CGFloat) -> CGFloat {
+        surface(s) - frontAmplitude(s) / 2 * CGFloat(sin(2 * Double.pi * Double(x - frontStart(s)) / 56))
+    }
+
+    /// On top of the water: a full plan's top edge shimmering, else a small glint running along the crest.
+    private static func skyOnTop(_ ctx: inout GraphicsContext, _ s: WaterSpec) {
+        if brims(s) {
+            var c = ctx
+            c.opacity = SkyMotion.brim(time: s.time)
+            c.fill(Path(CGRect(x: 0, y: 0.6, width: s.width, height: 1.6)), with: .color(.white))
+        } else if !s.old {
+            let g = SkyMotion.glint(time: s.time, travel: Double(s.width) + 14)
+            let x = CGFloat(g.x)
+            var c = ctx
+            c.opacity = g.opacity
+            c.fill(Path(ellipseIn: CGRect(x: x - 7, y: crest(s, at: x) - 0.4 - 1.3, width: 14, height: 2.6)), with: .color(.white))
+        }
+    }
+
     static func draw(_ context: inout GraphicsContext, size: CGSize, spec s: WaterSpec) {
         let w = s.width, h = s.height, p = s.palette
         let k = size.width / w
         var ctx = context
         ctx.scaleBy(x: k, y: k)
+        // The sun or moon and the stars, under the water.
+        if let band = s.band { SkyDrawing.draw(&ctx, band: band, plan: s.plan, width: w, time: s.time) }
         // The state glow, from the top-right corner (an ellipse as wide and tall as the card).
         if let glow = s.glow {
             var g = ctx
@@ -379,7 +571,7 @@ enum WaterDrawing {
         let frontAmp = frontAmplitude(s)
         let back = (amp: CGFloat(2.0 * s.sloshMultiplier * chop(s)), lift: CGFloat(3.4))
         let fx0 = frontStart(s)
-        let bx0 = -72 + CGFloat(fraction(WaterMotion.backPhase(clock: s.clock))) * 72
+        let bx0 = -72 + CGFloat(fraction(backPeriods(s))) * 72
         let backLine = wavePath(from: bx0, y: ys - back.lift, to: end, period: 72, amp: back.amp)
         ctx.fill(closed(backLine, from: bx0, deep: deep), with: .color(p.back.opacity(p.backOpacity)))
         let frontLine = wavePath(from: fx0, y: ys, to: end, period: 56, amp: frontAmp)
@@ -421,6 +613,7 @@ enum WaterDrawing {
         floor.scaleBy(x: w * 0.55, y: max(10, depth * 0.8))
         floor.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)),
                    with: .radialGradient(Gradient(colors: [p.glow.opacity(0.55), p.glow.opacity(0)]), center: .zero, startRadius: 0, endRadius: 1))
+        if let band = s.band { skyOnWater(&water, s, band: band, surface: ys, depth: depth) }
         // Bubbles: the plan's own while Claude Code uses it, and a short burst on a new reading.
         func bubble(_ x: CGFloat, _ y0: CGFloat, _ r: CGFloat, progress t: Double, strength: Double) {
             let y = y0 + (ys + 3 - y0) * CGFloat(t)
@@ -456,6 +649,7 @@ enum WaterDrawing {
                 if progress > 0, progress < 1 { bubble(x, h - 2, radius, progress: progress, strength: 1) }
             }
         }
+        if s.band != nil { skyOnTop(&ctx, s) }
     }
 }
 
@@ -510,12 +704,19 @@ struct WaterChoices: Equatable {
     var big: WidgetLimit
     var shows: WidgetLimit
     var bubbles: Bool
+    /// The sky follows the time of day, and idle water moves gently (Settings → Widget).
+    var sky = true
+    var idle = true
 }
 
 extension AppModel {
     var waterChoices: WaterChoices {
-        WaterChoices(big: settings.bigNumber, shows: settings.waterShows, bubbles: settings.bubblesWhileWorking)
+        WaterChoices(big: settings.bigNumber, shows: settings.waterShows, bubbles: settings.bubblesWhileWorking,
+                     sky: settings.skyFollowsTime, idle: settings.idleMotion)
     }
+
+    /// The sky the cards are under now (nil with the sky off). A render may say where the clock is.
+    func skyBand(render: SkyBand?) -> SkyBand? { SkyBands.current(on: settings.skyFollowsTime, now: now, render: render) }
 
     func waterData(for org: Org) -> WaterCardData {
         let glance = glance(for: org)
@@ -570,12 +771,14 @@ struct WaterCardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
     @Environment(\.waterRenderMotion) private var renderMotion
+    @Environment(\.renderSkyBand) private var renderBand
     @StateObject private var frame = ScreenFrameBox()
     @StateObject private var driver = WaterDriver()
 
     private func whole(_ limit: GlanceLimit?) -> Double { Double(Int((limit?.used ?? 0).rounded())) }
 
-    private var palette: WaterPalette { WaterPalette.for(style.darkFace ? .dark : scheme) }
+    private var band: SkyBand? { SkyBands.current(on: choices.sky, now: data.now, render: renderBand) }
+    private var palette: WaterPalette { WaterPalette.card(sky: band, scheme: scheme, dark: style.darkFace) }
 
     var body: some View {
         let glance = data.glance
@@ -586,12 +789,18 @@ struct WaterCardView: View {
         let animates = !reduceMotion && renderStyle == .live && !old
         let inputs = WaterDriver.Inputs(hasReading: glance != nil, used: level, big: bigUsed, wants: inUse && windowRuns, animates: animates)
         let state = animates ? driver.state : nil
+        // Idle water moves gently while the window is on screen; Claude Code working is livelier and redraws faster.
+        let idleRuns = animates && windowRuns && choices.idle
         // A ZStack, not a Group: a Group hands each modifier below to its branches, so when the motion stops and the
         // branch switches, the frame reader is rebuilt and the click reads a removed view (a zero frame: the details
         // card opened at the screen's left edge), and the appear/disappear hooks fire on every switch.
         ZStack {
             if let state, state.running(at: Date()) {
-                TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: true))) { context in
+                    card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
+                }
+            } else if idleRuns, let state {
+                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
                     card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
                 }
             } else {
@@ -612,7 +821,8 @@ struct WaterCardView: View {
         let shape = RoundedRectangle(cornerRadius: style.radius * k, style: .continuous)
         return GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                if style.face { WaterFace(k: k, radius: CGFloat(style.radius), dark: style.darkFace) }
+                if style.face { WaterFace(k: k, radius: CGFloat(style.radius), dark: style.darkFace, sky: band) }
+                else if band != nil { Rectangle().fill(LinearGradient(gradient: p.faceGradient, startPoint: .top, endPoint: .bottom)) }
                 if let glance {
                     let spec = spec(height: geo.size.height / k, old: old, level: level, inUse: inUse, state: state, now: now, p: p)
                     Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
@@ -637,14 +847,19 @@ struct WaterCardView: View {
 
     private func spec(height: CGFloat, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> WaterSpec {
         let tone = data.state
+        // How far down the words reach: the sun's or moon's path on the water begins under them.
+        var bottom = style.padTop + style.nameRow + style.nameGap + fit.bigSize
+        if compact ? fit.otherLine : fit.bottomRow { bottom += style.rowGap + style.smallLine }
         return WaterSpec(
             plan: data.id, width: width, height: height,
             level: state.map { $0.level(at: now) } ?? level, old: old, palette: p,
-            glow: tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
+            glow: p.band != nil ? nil : tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
             sloshMultiplier: state.map { $0.slosh(at: now) } ?? 1,
             clock: state.map { $0.clock(at: now) } ?? (inUse ? renderMotion?.clock : nil) ?? 0,
             intensity: state.map { $0.rate(at: now) } ?? (inUse ? renderMotion?.rate : nil) ?? 0,
-            bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) })
+            bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) },
+            band: p.band, time: now?.timeIntervalSinceReferenceDate ?? SkyMotion.stillTime,
+            idleWaves: choices.idle && !reduceMotion, wordsBottom: bottom)
     }
 
     private func nameRow(old: Bool, ink: WaterInk) -> some View {

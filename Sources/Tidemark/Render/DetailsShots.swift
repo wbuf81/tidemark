@@ -56,7 +56,7 @@ enum DetailsShots: ShotProvider {
         }
         return [
             shot("personal", "Personal, 58% used and fine: the water card across the top (5 hours 34% big, the week as the water, bubbles: Claude Code is working on it), the verdict line, no locked line, pace, week, busiest hours", { card(personal, working: true) }),
-            shot("harbor", "Harbor Labs, 81% used and running out: the header with its amber glow, hours until empty, the locked line with its hatch, the dashed forecast", { card(harbor) }),
+            shot("harbor", "Harbor Labs, 81% used and running out: the header (the sun in its corner), hours until empty, the locked line with its hatch, the dashed forecast", { card(harbor) }),
             shot("harbor-out", "Harbor Labs out: the header full of water reading Out, the hatch from where it ran out", { card(harborOut) }),
             shot("old-reading", "Harbor Labs with a reading 50 minutes old: \"As of\" under the header, hollow shape, faint water", { card(harbor, old: true) }),
             shot("no-history", "Harbor Labs with only its latest reading: \"Not enough readings yet\" where the chart and hours would be", { card(harbor, history: false) }),

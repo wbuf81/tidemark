@@ -61,6 +61,10 @@ final class Settings: ObservableObject {
     /// Bubbles rise in a plan's water while Claude Code works on it. Before the in-use styles went, "Off" was a style:
     /// an old saved `effectStyle` of "off" still turns them off.
     @Published var bubblesWhileWorking: Bool { didSet { defaults.set(bubblesWhileWorking, forKey: "bubblesWhileWorking") } }
+    /// The water cards' sky follows the Mac's clock (dawn, day, sunset, night); off keeps the plain light or dark face.
+    @Published var skyFollowsTime: Bool { didSet { defaults.set(skyFollowsTime, forKey: "skyFollowsTime") } }
+    /// Idle water drifts and sways gently; off leaves idle cards still.
+    @Published var idleMotion: Bool { didSet { defaults.set(idleMotion, forKey: "idleMotion") } }
     @Published var themeChoice: ThemeChoice { didSet { defaults.set(themeChoice.rawValue, forKey: "themeChoice") } }
     /// The Insights window's model rows (Fable) and 5-hour rows.
     @Published var showModelRows: Bool { didSet { defaults.set(showModelRows, forKey: "showModelRows") } }
@@ -121,6 +125,8 @@ final class Settings: ObservableObject {
         waterShows = WidgetLimit(rawValue: defaults.string(forKey: "waterShows") ?? "") ?? .week
         showWeekBand = defaults.object(forKey: "showWeekBand") as? Bool ?? true
         bubblesWhileWorking = defaults.object(forKey: "bubblesWhileWorking") as? Bool ?? (defaults.string(forKey: "effectStyle") != "off")
+        skyFollowsTime = defaults.object(forKey: "skyFollowsTime") as? Bool ?? true
+        idleMotion = defaults.object(forKey: "idleMotion") as? Bool ?? true
         themeChoice = ThemeChoice(rawValue: defaults.string(forKey: "themeChoice") ?? "") ?? .followMac
         showModelRows = defaults.object(forKey: "showModelRows") as? Bool ?? true
         showSessionRows = defaults.object(forKey: "showSessionRows") as? Bool ?? true
@@ -160,6 +166,7 @@ final class Settings: ObservableObject {
         measureDock = fresh.measureDock; displayMode = fresh.displayMode; notchLook = fresh.notchLook
         notchPlace = fresh.notchPlace; notchOpensTo = fresh.notchOpensTo; notchRim = fresh.notchRim
         notchWidth = fresh.notchWidth; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; showWeekBand = fresh.showWeekBand; bubblesWhileWorking = fresh.bubblesWhileWorking
+        skyFollowsTime = fresh.skyFollowsTime; idleMotion = fresh.idleMotion
         themeChoice = fresh.themeChoice; showModelRows = fresh.showModelRows; showSessionRows = fresh.showSessionRows
         wallpaperDay = fresh.wallpaperDay; wallpaperNight = fresh.wallpaperNight
         weekStart = fresh.weekStart; reportMode = fresh.reportMode

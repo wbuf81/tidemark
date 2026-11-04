@@ -61,8 +61,9 @@ struct WidgetView: View {
 
     /// Plan limits off: Claude Code's status as a card, and the week as a card of water columns.
     private var limitsOffBar: some View {
-        LimitsOffCardsView(model: model, actions: actions, k: k)
+        LimitsOffCardsView(model: model, actions: actions, k: k, windowRuns: gate.runs || renderStyle != .live)
             .frame(height: model.widgetHeight)
+            .background { if renderStyle == .live { MotionGateReader(gate: gate) } }
     }
 
     /// The same water cards stacked, each as wide as the strip: the bar's full card from 100 pt (its week reset the day
@@ -75,7 +76,8 @@ struct WidgetView: View {
         let fit = WaterLayout.fit(room: WaterLayout.stripCardHeight(compact: compact), compact: compact)
         return Group {
             if model.limitsOff {
-                LimitsOffCardsView(model: model, actions: actions, k: k, stackedWidth: w, height: CGFloat(WaterLayout.stripCardHeight(compact: compact)))
+                LimitsOffCardsView(model: model, actions: actions, k: k, stackedWidth: w, height: CGFloat(WaterLayout.stripCardHeight(compact: compact)),
+                                   windowRuns: gate.runs || renderStyle != .live)
             } else if let message = model.widgetMessage {
                 ZStack { WaterFace(k: k); StripMessage(message: message, size: size, k: k, actions: actions) }
                     .frame(width: w * k).frame(minHeight: height)

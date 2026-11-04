@@ -5,7 +5,7 @@ import TidemarkCore
 /// The notch, at rest and open.
 enum NotchShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The notch", "One fake screen corner with a menu bar, the notch (always black) in the window `NotchPlacement` gives it, at rest or open (as when the pointer rests on it). At rest: a tiny glass of water per plan (at the Water shows level) and its big number's %. Open: the bar's water cards on black (the dark face in both themes), 10 points of padding, 8 between cards.")
+        ("The notch", "One fake screen corner with a menu bar, the notch (always black) in the window `NotchPlacement` gives it, at rest or open (as when the pointer rests on it). At rest: a tiny glass of water per plan (at the Water shows level, in the water colours of the time of day) and its big number's %. Open: the bar's water cards on black (the dark face in both themes), 10 points of padding, 8 between cards.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {

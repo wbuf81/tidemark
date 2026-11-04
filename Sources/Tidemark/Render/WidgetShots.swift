@@ -5,7 +5,7 @@ import TidemarkCore
 /// The widget and the vertical strip, in every state.
 enum WidgetShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. With plan limits off the widget is two cards: Claude Code's status, and the week (its hours big, the busiest project and its hours, each day as a small column of water). `strip-*` is the widget as a strip on a side edge: the same water cards stacked with 8 points between, 112 points wide (the full card, the week's reset the day alone) or 64 (the compact card: shape and first letter, the big %, then the other limit); with plan limits off the same two cards stacked.")
+        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band or week band, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. The cards sit under the sky of the time of day (Settings → Widget → Sky follows the time of day): a face from peach dawn, pale blue day, purple-orange sunset or navy night, ink to suit, a sun or moon top right with its halo, stars at sunset and night, the sun or moon's path as short dashes in the open water under the words, and a glint along the front wave's crest; a plan that is out brims, with a shimmering top edge and a red glow from below. Renders catch the render moment, 11:32 AM (day) unless the shot says otherwise: `widget-sky-dawn`, `-day`, `-sunset`, `-night` show three plans (Personal working, Harbor Labs idle, Lighthouse Co out) under each, 376 points wide. Idle cards move gently on screen (waves drifting and swaying, the halo breathing, stars twinkling, dashes flickering), redrawn at most 8 times a second (15 while Claude Code works); stills show one settled moment. With plan limits off the widget is two cards: Claude Code's status, and the week (its hours big, the busiest project and its hours, each day as a small column of water). `strip-*` is the widget as a strip on a side edge: the same water cards stacked with 8 points between, 112 points wide (the full card, the week's reset the day alone) or 64 (the compact card: shape and first letter, the big %, then the other limit); with plan limits off the same two cards stacked.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -50,7 +50,7 @@ enum WidgetShots: ShotProvider {
             widget("one-plan", "One plan, Personal, as one water card (week 58%, 5-hour 34%), bubbles in the water: Claude Code is using it", width: 320) {
                 stage.mock([.personal], mood: .thinking)
             },
-            widget("two-plans", "Two plans as two water cards: Personal fine (green dot), Harbor Labs running low (triangle, warm glow in the corner); Personal's water has bubbles; words turn white where the water covers them") {
+            widget("two-plans", "Two plans as two water cards: Personal fine (green dot), Harbor Labs running low (triangle; the old corner glow gives way to the sun); Personal's water has bubbles; words turn white where the water covers them") {
                 stage.mock([.personal, .harbor], mood: .thinking, week: stage.mockWeek())
             },
             widget("two-plans-no-week", "The same without a week calendar: identical to two-plans now (the bar has no week band)") { stage.mock([.personal, .harbor], mood: .thinking) },
@@ -72,7 +72,7 @@ enum WidgetShots: ShotProvider {
             widget("three-plans", "Three water cards, Lighthouse Co's 5-hour window at 82% (\"full 12:25pm\")", width: 700) {
                 stage.mock([.personal, .harbor, .lighthouse], mood: .tool)
             },
-            widget("out", "One plan out: its card is full of water (all words white) with a red glow and a square; the big number reads Out, the right block \"7d 100%\" over when it is back, no 5-hour row") {
+            widget("out", "One plan out: its card is full of water (all words white) that brims, a shimmering top edge and a red glow rising from below, and a square; the big number reads Out, the right block \"7d 100%\" over when it is back, no 5-hour row") {
                 stage.mock([.personal, .harborOut], mood: .permission, week: stage.mockWeek())
             },
             widget("not-started", "A week that hasn't started: no water, ordinary words, no week reset", width: 360) {
@@ -113,6 +113,23 @@ enum WidgetShots: ShotProvider {
             },
         ]
         _ = (personal, harbor, lighthouse)
+        // The sky at each hour of the day: Personal with Claude Code working (choppy, bubbles), Harbor Labs idle, and
+        // Lighthouse Co out (full, brimming, a red glow), 376 points wide so the three cards are 120 each.
+        let skies: [(SkyBand, String)] = [
+            (.dawn, "Dawn (5 to 8 AM): a peach sky, dark ink, a low pale sun and warm water"),
+            (.day, "Day (8 AM to 5 PM): a pale blue sky, dark ink, a high sun"),
+            (.sunset, "Sunset (5 to 8 PM): a deep purple sky fading to orange, light ink, a large orange sun, three stars"),
+            (.night, "Night (8 PM to 5 AM): a navy sky, light ink, a crescent moon, eleven stars"),
+        ]
+        for (band, about) in skies {
+            shots.append(Shot(screen: "widget", state: "sky-\(band.rawValue)",
+                              about: "\(about); the sun or moon's path on the water; Personal working, Harbor Labs idle, Lighthouse Co out (376 points)") { dark in
+                let model = stage.mock([.personal, .harbor, .lighthouseOut], mood: .thinking)
+                return Renderer.picture(RenderWidgetScene(model: model, width: 376)
+                    .environment(\.waterRenderMotion, ReadmeShots.choppyPeak)
+                    .environment(\.renderSkyBand, band), dark: dark)
+            })
+        }
         for (name, width) in [("xs", 116), ("s", 200), ("m", 290), ("l", 400), ("xl", 560)] as [(String, CGFloat)] {
             let model = { stage.mock([.personal, .harbor], mood: .thinking) }
             let card = WaterLayout.cardWidth(total: Double(width), count: 2)
@@ -310,6 +327,8 @@ struct MockPlan {
     static let harbor = MockPlan(org: DemoData.harbor, week: 81, weekReset: at(25, 9), pace: 0.2551, session: 12, sessionReset: at(21, 14, 5))
     /// Used up until Mon 9 AM, with its 5-hour window not started.
     static let harborOut = MockPlan(org: DemoData.harbor, week: 100, weekReset: at(26, 9), pace: 0.7, session: 0, sessionReset: nil)
+    /// The third plan of the sky shots: its week is used up until Thu 9 AM.
+    static let lighthouseOut = MockPlan(org: DemoData.lighthouse, week: 100, weekReset: at(22, 9), pace: 0.7, session: 0, sessionReset: nil)
     static let lighthouse = MockPlan(org: DemoData.lighthouse, week: 30, weekReset: at(24, 12), pace: 0.25, session: 82, sessionReset: at(21, 12, 30))
     /// A week that hasn't started: nothing used, no reset yet.
     static let fresh = MockPlan(org: DemoData.harbor, week: 0, weekReset: nil, pace: 0, session: 0, sessionReset: nil)

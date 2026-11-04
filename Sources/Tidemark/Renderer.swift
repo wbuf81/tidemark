@@ -91,7 +91,9 @@ enum Renderer {
     static func picture<V: View>(_ view: V, dark: Bool) -> NSBitmapImageRep? {
         let renderer = ImageRenderer(content: view
             .environment(\.colorScheme, dark ? .dark : .light)
-            .environment(\.renderStyle, .showcase))
+            .environment(\.renderStyle, .showcase)
+            // The render moment's band is the day; a shot that wants another sets it on its own scene (inside this).
+            .environment(\.renderSkyBand, .day))
         renderer.scale = 2
         return renderer.cgImage.map { NSBitmapImageRep(cgImage: $0) }
     }

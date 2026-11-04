@@ -82,6 +82,7 @@ private struct NotchRestContent: View {
     @ObservedObject var model: AppModel
     var actions: AppActions
     let k: CGFloat
+    @Environment(\.renderSkyBand) private var renderBand
 
     var body: some View {
         let word = GlanceCopy.notchWord(signedIn: model.signedIn || model.limitsOff, problem: model.limitsOff ? nil : problemWhenUnread,
@@ -119,7 +120,8 @@ private struct NotchRestContent: View {
             if let glance {
                 let five = Double(Int((glance.session.used ?? 0).rounded())), week = Double(Int((glance.week.used ?? 0).rounded()))
                 NotchTankView(level: WaterLayout.waterLevel(shows: model.settings.waterShows, five: five, week: week), old: old, k: k,
-                              working: model.settings.bubblesWhileWorking && model.waterData(for: org).working)
+                              working: model.settings.bubblesWhileWorking && model.waterData(for: org).working,
+                              band: model.skyBand(render: renderBand))
                 Text(NotchTank.text(big: model.settings.bigNumber, five: five, week: week))
                     .font(.system(size: 11.5 * k, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(old ? Palette.notchDim : Palette.notchBright).fixedSize()
@@ -142,6 +144,8 @@ struct NotchTankView: View {
     let old: Bool
     let k: CGFloat
     var working = false
+    /// The sky the water takes its colours from (nil: the plain dark gradient).
+    var band: SkyBand? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
@@ -161,7 +165,7 @@ struct NotchTankView: View {
 
     private func glass(bob: Double) -> some View {
         let w = CGFloat(NotchTank.width), h = CGFloat(NotchTank.height)
-        let p = WaterPalette.dark
+        let p = WaterPalette.card(sky: band, scheme: .dark)
         return Canvas { ctx, size in
             var c = ctx
             c.scaleBy(x: size.width / w, y: size.height / h)
