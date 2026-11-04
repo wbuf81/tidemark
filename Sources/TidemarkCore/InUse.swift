@@ -1,8 +1,8 @@
 import Foundation
 
-/// Whether an org is being used right now. Two signals: Claude Code writing its transcripts
-/// while signed into the org (seconds behind), and the org's usage going up between two
-/// readings (one poll behind, but it also sees the desktop app and the browser).
+/// Whether an org is being used right now. Three signals: Claude Code's status (thinking or working, from its hooks)
+/// while signed into the org, Claude Code writing its transcripts while signed into the org (seconds behind), and the
+/// org's usage going up between two readings (one poll behind, but it also sees the desktop app and the browser).
 public enum InUse {
     /// Claude Code counts as working for this long after it last wrote a transcript.
     public static let claudeCodeQuiet: TimeInterval = 60
@@ -12,8 +12,10 @@ public enum InUse {
     static let sameWindow: TimeInterval = 60
 
     public static func isInUse(org: String, latest: Reading?, previous: Reading?, claudeCodeOrg: String?,
-                               claudeCodeActiveAt: Date?, stale: Bool, now: Date) -> Bool {
+                               claudeCodeActiveAt: Date?, mood: CodeMood? = nil, stale: Bool, now: Date) -> Bool {
         guard !stale else { return false }
+        // Claude Code's own status, as the menu-bar battery reads it: thinking or working on this org.
+        if org == claudeCodeOrg, mood == .thinking || mood == .tool { return true }
         if org == claudeCodeOrg, let active = claudeCodeActiveAt, now.timeIntervalSince(active) < claudeCodeQuiet {
             return true
         }

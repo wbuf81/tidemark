@@ -187,10 +187,10 @@ final class AppModel: ObservableObject {
     }
 
     /// Whether an org is being used right now; it gets the in-use effect (a rise in usage, or
-    /// Claude Code working on it).
+    /// Claude Code thinking or working on it, by its status or its transcript writes).
     func inUse(for org: Org) -> Bool {
         InUse.isInUse(org: org.id, latest: latest[org.id], previous: previous[org.id], claudeCodeOrg: claudeCodeOrg,
-                      claudeCodeActiveAt: claudeCodeActiveAt, stale: isStale, now: now)
+                      claudeCodeActiveAt: claudeCodeActiveAt, mood: codeMood(for: org), stale: isStale, now: now)
     }
 
     /// The hooks wrote, or the sessions were re-read. Redraws now and when the mood next
