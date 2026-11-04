@@ -133,7 +133,8 @@ struct WeekGrid: View {
         /// says nothing. The full title stays in VoiceOver's label.
         private var showsTitle: Bool {
             func measure(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: Self.font]).width }
-            let room = width - Self.barWidth - 2 * Self.padding
+            // A point of slack: the text's real room is a little less than the arithmetic says.
+            let room = width - Self.barWidth - 2 * Self.padding - 1
             return min(measure(item.title), measure(String(item.title.prefix(3)) + "…")) <= room
         }
 

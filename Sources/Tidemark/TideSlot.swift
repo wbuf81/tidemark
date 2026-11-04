@@ -134,6 +134,10 @@ struct TideSlotView: View {
         .orgButton(label(mood)) { open(frame.screenRect) }
     }
 
+    /// Claude Code's chip sits in one plan's name row, but the 5-hour row is dropped for every slot or none,
+    /// so the slots' rows line up: each slot fits itself as if it carried the chip.
+    private var rowHasChip: Bool { model.orgs.contains { model.codeMood(for: $0) != nil } }
+
     private func label(_ mood: CodeMood?) -> String {
         model.summary(for: org) + (mood.map { " Claude Code: \($0.word)." } ?? "")
     }
@@ -142,7 +146,7 @@ struct TideSlotView: View {
     private func content(_ tide: TideInfo?, old: Bool, mood: CodeMood?, room: CGFloat) -> some View {
         let p = TidePalette.for(scheme)
         let state = model.state(for: org)
-        let fit = TideSlotLayout.fit(form, room: Double(room), chip: mood != nil)
+        let fit = TideSlotLayout.fit(form, room: Double(room), chip: rowHasChip)
         if let glance = model.glance(for: org), let tide {
             switch form {
             case .xs: xs(glance, state, old, mood, p, fit)
