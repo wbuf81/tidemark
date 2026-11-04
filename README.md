@@ -1,10 +1,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img src="docs/images/hero-light.png" width="960" alt="Tidemark on a desktop: a battery per plan in the menu bar, the Usage page in its window, and each plan as a tide beside the Dock.">
+  <img src="docs/images/hero-light.png" width="960" alt="Tidemark on a desktop: a battery per plan in the menu bar, the Usage page in its window, and a card of water for each plan beside the Dock, Personal's water choppy because Claude Code is working on it.">
 </picture>
 
 <p align="center"><b>Your week with Claude Code, and your plan's limits, at the edge of your Mac's screen.</b></p>
-<p align="center">A tide for each plan beside your Dock, a battery for each in the menu bar, the details a click away, and a calendar of your week that writes your weekly report.</p>
+<p align="center">A card of water for each plan beside your Dock, a battery for each in the menu bar, the details a click away, and a calendar of your week that writes your weekly report.</p>
 
 <p align="center">
   <a href="#get-started"><img src="https://img.shields.io/badge/macOS-14%2B-5b6470" alt="macOS 14+"></a>
@@ -26,19 +26,19 @@
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-tide-dark.png">
-        <img src="docs/images/feature-tide-light.png" alt="The widget beside the Dock: Personal 58% full with about 20% left at reset, Harbor Labs 81% full and running out Saturday, with its locked days hatched red.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-water-dark.png">
+        <img src="docs/images/feature-water-light.png" alt="The widget beside the Dock: a card of water for Personal, 34% of its 5 hours with the water at 58% of the week, and one for Harbor Labs, 12% of its 5 hours with the water at 81% of the week.">
       </picture>
-      <br><b>Each plan is a tide</b><br>
-      Beside your Dock, each plan's week fills like a tide: the water rises as you use it, and the days you'd be locked out are hatched red. Right-click for <i>Water level</i> or <i>Over the week</i>.
+      <br><b>Each plan is a card of water</b><br>
+      Beside your Dock, each plan is a card with the water rising as you use the week. The big number is your 5 hours. Right-click for <i>Big number</i> and <i>Water shows</i> to swap them.
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-dark.png">
-        <img src="docs/images/feature-status-light.png" alt="The widget with “Needs you” in blue on Personal, the plan Claude Code is signed in to, and Harbor Labs out until Monday.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-working-dark.png">
+        <img src="docs/images/feature-working-light.png" alt="The widget's two cards: Personal's water choppy, with bubbles rising, because Claude Code is working on it, and Harbor Labs's water flat.">
       </picture>
-      <br><b>Claude Code, on the plan it's using</b><br>
-      Thinking, working or waiting for you, shown on the plan Claude Code is signed in to. Only <i>Needs you</i> is in colour.
+      <br><b>Choppy while Claude Code works</b><br>
+      When Claude Code is working on a plan, that plan's water gets choppy and bubbles rise. It settles when Claude Code stops.
     </td>
   </tr>
   <tr>
@@ -53,10 +53,10 @@
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-details-dark.png">
-        <img src="docs/images/feature-details-light.png" alt="The details card for Harbor Labs: 19% left, 74 hours until empty if the pace holds, locked 19 hours, a fast pace, the week as a line, the 5 hours and the busiest hours.">
+        <img src="docs/images/feature-details-light.png" alt="The details card for Harbor Labs: its water card on top, then 74 hours until empty if the pace holds, locked 19 hours, a fast pace, the week as a line and the busiest hours.">
       </picture>
       <br><b>The details, one click away</b><br>
-      Click a plan or a battery: what's left, when it runs out if the pace holds, how long you'd be locked out, your pace, the week as a line and your busiest hours.
+      Click a plan or a battery: its water card, when it runs out if the pace holds, how long you'd be locked out, your pace, the week as a line and your busiest hours. From the widget it opens above the card.
     </td>
   </tr>
   <tr>
@@ -99,10 +99,10 @@
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-notch-dark.png">
-        <img src="docs/images/feature-notch-light.png" alt="The notch, open: the same tides on black.">
+        <img src="docs/images/feature-notch-light.png" alt="The notch at rest, two tiny glasses of water with their numbers, above the notch open, the same two water cards on black.">
       </picture>
       <br><b>Or in the notch</b><br>
-      On a MacBook with a notch, it rests as small pies beside it and opens into the same tides when you hover.
+      On a MacBook with a notch, it rests as small glasses of water beside it and opens into the same cards when you hover.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -118,12 +118,12 @@
 ## See it move
 
 <p align="center">
-  <img src="docs/images/widget-status.gif" width="640" alt="The widget's Claude Code status changing from Idle to Thinking, Working, Needs you and Done on the plan it's signed in to.">
+  <img src="docs/images/working.gif" width="640" alt="The widget's two water cards: Personal's water goes from still to choppy with bubbles rising as Claude Code starts working on it, then settles flat again when it stops.">
 </p>
-<p align="center"><sub>Claude Code's status follows your work, on the plan it's using: idle, thinking, working, needs you, done.</sub></p>
+<p align="center"><sub>The water gets choppy while Claude Code works on that plan, and settles when it stops.</sub></p>
 
 <p align="center">
-  <img src="docs/images/click-a-plan.gif" width="640" alt="Clicking Harbor Labs in the widget opens its details card above it.">
+  <img src="docs/images/click-a-plan.gif" width="640" alt="Clicking Harbor Labs's water card in the widget opens its details card above it.">
 </p>
 <p align="center"><sub>Click a plan for its details. Esc, or a click anywhere else, closes it.</sub></p>
 
@@ -137,7 +137,7 @@ flowchart LR
     app["<b>Tidemark</b><br/>widget · menu bar · window"]
     cc["<b>Claude Code's history</b><br/>titles, times, projects"]
     git["<b>git</b><br/>your own commits"]
-    hooks["<b>Claude Code hooks</b><br/>live status, if you add them"]
+    hooks["<b>Claude Code hooks</b><br/>which plan it's working on, if you add them"]
     cal[("<b>Your calendar</b><br/>a folder on this Mac")]
   end
   claude["<b>claude.ai</b><br/>your plan's usage, only with plan limits on"]
@@ -160,10 +160,10 @@ flowchart LR
 
 | What | When | Why |
 |---|---|---|
-| Claude Code's projects folder | As files change: names and times, never what's in them | Claude Code's status |
+| Claude Code's projects folder | As files change: names and times, never what's in them | Which plan Claude Code is working on |
 | Each session's title, time and project | When the calendar refreshes | Your week |
 | `git log` in those projects | With the calendar, your own commits only | The commits each session made |
-| claude.ai's usage page | About every 3 minutes, only with plan limits on | The tides, batteries and forecasts |
+| claude.ai's usage page | About every 3 minutes, only with plan limits on | The water, batteries and forecasts |
 | `~/.claude/settings.json` | About every 30 seconds | Whether Tidemark's hooks are in |
 
 A new week gets 12 hours before Tidemark forecasts a run-out from it, so a fresh reset never shows red.
@@ -192,7 +192,7 @@ A new week gets 12 hours before Tidemark forecasts a run-out from it, so a fresh
 
 6. **Find it beside your Dock and in the menu bar.** Click a plan for its details, or the widget for the window.
 
-   <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/step-widget-dark.png"><img src="docs/images/step-widget-light.png" alt="The Tidemark widget beside the Dock" width="640"></picture></p>
+   <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/step-widget-dark.png"><img src="docs/images/step-widget-light.png" alt="The Tidemark widget beside the Dock: a card of water for each plan" width="640"></picture></p>
 
 ## Questions
 
@@ -203,10 +203,10 @@ No. It's an independent app for people who use Claude Code. Claude is Anthropic'
 Not officially. Anthropic hasn't approved apps reading claude.ai with your sign-in, so it's off unless you turn it on, and Anthropic could block it. Everything else works without it.
 
 **Why does the menu bar say 42% when the widget says 58%?**
-The battery shows what's left, like your Mac's battery. The tide shows how full the week is. Same plan, same reading.
+The battery shows what's left of the week, like your Mac's battery. The widget's small <i>7d</i> number, and its water, show how much of the week you've used. Its big number is your 5 hours. Same plan, same reading.
 
 **What do the red stripes mean?**
-Time you'd be locked out: if you keep your current pace, the plan runs out before it resets, and the stripes are the hours from then to the reset.
+In a plan's details and the Usage chart, time you'd be locked out: if you keep your current pace, the plan runs out before it resets, and the stripes are the hours from then to the reset.
 
 **Why does macOS warn me when I first open it?**
 Tidemark isn't signed by Apple (that costs $99 a year). Steps 2 and 3 above allow it once. The code is all here to read.
@@ -218,7 +218,7 @@ No. It's free, and in the public domain (the Unlicense). The weekly report uses 
 Nowhere. Tidemark has no server and no analytics; it keeps everything in your Library folder, and Delete all data removes it.
 
 **Which plans work?**
-Whatever claude.ai's Settings → Usage shows for your account, one tide and one battery per plan you belong to.
+Whatever claude.ai's Settings → Usage shows for your account, one card of water and one battery per plan you belong to.
 
 ## Privacy
 

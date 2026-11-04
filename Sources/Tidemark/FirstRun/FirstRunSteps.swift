@@ -178,47 +178,18 @@ struct AppIconTile: View {
     }
 }
 
-/// Step 4's preview: Claude Code's status and the week band, as the widget will show them.
+/// Step 4's preview: the widget's own water cards (the bar at the 248 pt width, a card per plan, or the limits-off
+/// cards before plan limits are on), as it will sit beside the Dock. Drawn by `WidgetView` itself, not clickable here.
 struct FirstRunPreview: View {
     @ObservedObject var model: AppModel
+    static let width: CGFloat = 248
 
     var body: some View {
-        let mood = model.codeMood ?? .idle
-        let week = model.week
-        VStack(alignment: .trailing, spacing: 6) {
-            HStack(spacing: 8) {
-                StatusGlyph(mood, size: 18)
-                Text(mood.word).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.bright)
-                Text("Claude Code").font(.system(size: 12)).foregroundStyle(Palette.dim)
-            }
-            HStack(spacing: 10) {
-                Text("Week").font(.system(size: 12)).foregroundStyle(Palette.dim)
-                Text(week.map { hours($0.week.seconds) } ?? "0m").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.bright)
-                days(week)
-                Text(week?.week.projects.first?.name ?? "No sessions yet").font(.system(size: 12)).foregroundStyle(Palette.fg)
-            }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Palette.page))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Preview: Claude Code \(mood.word.lowercased()), \(week.map { hours($0.week.seconds) } ?? "0m") this week")
-    }
-
-    private func hours(_ seconds: Double) -> String { WeekSummary.shortHours(seconds) }
-
-    private func days(_ week: WeekSummary?) -> some View {
-        let values = (0..<7).map { i in week.flatMap { $0.week.days.indices.contains(i) ? $0.week.days[i].seconds : nil } ?? 0 }
-        let top = max(values.max() ?? 1, 1)
-        return HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<7, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 1.5).fill(Palette.track)
-                    .overlay(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 1.5).fill(Palette.blue).frame(height: max(14 * values[i] / top, values[i] > 0 ? 2 : 0))
-                    }
-                    .frame(width: 7, height: 14)
-            }
-        }
-        .accessibilityHidden(true)
+        WidgetView(model: model, actions: .none, width: Self.width)
+            .fixedSize()
+            .allowsHitTesting(false)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Preview of the widget beside your Dock: a card of water for each plan")
     }
 }

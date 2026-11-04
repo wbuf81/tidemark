@@ -550,6 +550,7 @@ struct WaterCardView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
+    @Environment(\.waterRenderMotion) private var renderMotion
     @StateObject private var frame = ScreenFrameBox()
     @StateObject private var driver = WaterDriver()
 
@@ -622,8 +623,8 @@ struct WaterCardView: View {
             level: state.map { $0.level(at: now) } ?? level, old: old, palette: p,
             glow: tone == .out ? p.red : tone == .runsOutEarly ? p.amber : nil,
             sloshMultiplier: state.map { $0.slosh(at: now) } ?? 1,
-            clock: state.map { $0.clock(at: now) } ?? 0,
-            intensity: state.map { $0.rate(at: now) } ?? 0,
+            clock: state.map { $0.clock(at: now) } ?? (inUse ? renderMotion?.clock : nil) ?? 0,
+            intensity: state.map { $0.rate(at: now) } ?? (inUse ? renderMotion?.rate : nil) ?? 0,
             bubbles: inUse && !old, burst: state.flatMap { $0.burst(at: now) })
     }
 

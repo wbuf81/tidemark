@@ -136,7 +136,7 @@ enum ShellShots: ShotProvider {
             let state = FirstRunState()
             state.step = 2
             state.sourcesOnly = true
-            let window = FirstRunController.frame(model: model, state: state, actions: FirstRunActions())
+            let window = FirstRunController.frame(model: model, state: state, actions: FirstRunActions(), style: .showcase)
             window.title = ShellCopy.firstRunReadsTitle
             return Offscreen.image(of: window, dark: dark)
         }
@@ -145,7 +145,7 @@ enum ShellShots: ShotProvider {
                 let model = stage.demo(stage.scenarios[0], week: stage.week())
                 let state = FirstRunState()
                 state.step = step
-                let window = FirstRunController.frame(model: model, state: state, actions: FirstRunActions())
+                let window = FirstRunController.frame(model: model, state: state, actions: FirstRunActions(), style: .showcase)
                 return Offscreen.image(of: window, dark: dark)
             }
         }

@@ -243,4 +243,38 @@ import Testing
         #expect(abs(WaterMotion.notchBob(time: WaterMotion.chopCycle)) < 1e-9)
         #expect(WaterMotion.notchBobRange == 1.0)
     }
+
+    // MARK: One still frame of the working motion (for renders)
+
+    @Test func aWorkingFrameBeforeItStartsIsStill() {
+        #expect(WaterMotion.workingFrame(elapsed: 0) == .init(clock: 0, rate: 0, time: 0))
+        #expect(WaterMotion.workingFrame(elapsed: -2).rate == 0)
+    }
+
+    @Test func aWorkingFrameEasesInThenRunsAtFullSpeed() {
+        let e = WaterMotion.easeDuration
+        let ease = WaterMotion.workingFrame(elapsed: e)
+        #expect(ease.rate == 1 && abs(ease.clock - e / 2) < 1e-9)
+        let later = WaterMotion.workingFrame(elapsed: e + 1.5)
+        #expect(later.rate == 1 && abs(later.clock - (e / 2 + 1.5)) < 1e-9 && later.time == e + 1.5)
+        #expect(abs(WaterMotion.workingFrame(elapsed: e / 2).rate - 0.5) < 1e-9)
+    }
+
+    @Test func aWorkingFrameAfterItStopsCoastsToAHalt() {
+        let e = WaterMotion.easeDuration
+        let atStop = WaterMotion.workingFrame(elapsed: 3, stopAfter: 3)
+        #expect(atStop.rate == 1)
+        let half = WaterMotion.workingFrame(elapsed: 3 + e / 2, stopAfter: 3)
+        #expect(abs(half.rate - 0.5) < 1e-9)
+        let done = WaterMotion.workingFrame(elapsed: 3 + e + 4, stopAfter: 3)
+        #expect(done.rate == 0)
+        #expect(abs(done.clock - (atStop.clock + e / 2)) < 1e-9)
+        // Still before the stop point behaves as if it never stops.
+        #expect(WaterMotion.workingFrame(elapsed: 2, stopAfter: 3) == WaterMotion.workingFrame(elapsed: 2))
+    }
+
+    @Test func aStoppedWorkingFramesWavesAreBackToTheirRestingHeight() {
+        let done = WaterMotion.workingFrame(elapsed: 10, stopAfter: 3)
+        #expect(WaterMotion.amplitudeFactor(clock: done.clock, rate: done.rate) == 1)
+    }
 }

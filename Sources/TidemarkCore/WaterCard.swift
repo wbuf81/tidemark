@@ -222,6 +222,27 @@ public enum WaterMotion {
     public static func frontPhase(clock: Double) -> Double { clock / workingFrontPeriod }
     public static func backPhase(clock: Double) -> Double { clock / workingBackPeriod }
 
+    /// One still picture of the working motion: the drift clock and its speed (0 still, 1 full) at `elapsed`
+    /// seconds after Claude Code started on the plan, with it stopping `stopAfter` seconds in (nil: never).
+    /// Renders use it to draw a card mid-motion without a running clock.
+    public struct WorkingFrame: Equatable, Sendable {
+        public var clock: Double
+        public var rate: Double
+        /// Seconds into working, for the notch glass's bob.
+        public var time: Double
+    }
+
+    public static func workingFrame(elapsed: Double, stopAfter: Double? = nil) -> WorkingFrame {
+        guard elapsed > 0 else { return WorkingFrame(clock: 0, rate: 0, time: 0) }
+        let runFor = min(elapsed, stopAfter ?? elapsed)
+        let clock = driftClock(base: 0, startRate: 0, active: true, elapsed: runFor)
+        let rate = self.rate(startRate: 0, active: true, elapsed: runFor)
+        guard let stop = stopAfter, elapsed > stop else { return WorkingFrame(clock: clock, rate: rate, time: elapsed) }
+        let after = elapsed - stop
+        return WorkingFrame(clock: driftClock(base: clock, startRate: rate, active: false, elapsed: after),
+                            rate: self.rate(startRate: rate, active: false, elapsed: after), time: elapsed)
+    }
+
     /// How far the notch glass's surface sits from its level `time` seconds into working (negative is up).
     public static func notchBob(time: Double) -> Double {
         notchBobRange * sin(2 * Double.pi * time / chopCycle)

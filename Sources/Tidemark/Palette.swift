@@ -86,3 +86,16 @@ extension EnvironmentValues {
         set { self[RenderStyleKey.self] = newValue }
     }
 }
+
+/// Render-only: draws every working card at one fixed point of its working motion (the README's pictures), with no
+/// clock running. Nil (the default) leaves the cards as they are.
+private struct WaterRenderMotionKey: EnvironmentKey {
+    static let defaultValue: WaterMotion.WorkingFrame? = nil
+}
+
+extension EnvironmentValues {
+    var waterRenderMotion: WaterMotion.WorkingFrame? {
+        get { self[WaterRenderMotionKey.self] }
+        set { self[WaterRenderMotionKey.self] = newValue }
+    }
+}

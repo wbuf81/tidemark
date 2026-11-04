@@ -61,8 +61,11 @@ final class FirstRunController: NSObject, NSWindowDelegate {
     }
 
     /// The window at a step, not yet shown (`--render` draws one offscreen).
-    static func frame(model: AppModel, state: FirstRunState, actions: FirstRunActions) -> NSWindow {
-        let host = NSHostingController(rootView: FirstRunView(state: state, settings: model.settings, model: model, actions: actions))
+    /// `style` is `.showcase` for a picture: the water in the preview then stands still where it belongs instead of
+    /// filling from empty (what it does when the window opens).
+    static func frame(model: AppModel, state: FirstRunState, actions: FirstRunActions, style: RenderStyle = .live) -> NSWindow {
+        let host = NSHostingController(rootView: FirstRunView(state: state, settings: model.settings, model: model, actions: actions)
+            .environment(\.renderStyle, style))
         host.sizingOptions = []
         let window = NSWindow(contentViewController: host)
         window.title = "Welcome to \(AppIdentity.name)"

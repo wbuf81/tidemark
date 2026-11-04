@@ -145,9 +145,12 @@ struct NotchTankView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
+    @Environment(\.waterRenderMotion) private var renderMotion
 
     var body: some View {
-        if working, !reduceMotion, renderStyle == .live, !old {
+        if working, !old, let frame = renderMotion {
+            glass(bob: WaterMotion.notchBob(time: frame.time) * frame.rate)
+        } else if working, !reduceMotion, renderStyle == .live, !old {
             TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
                 glass(bob: WaterMotion.notchBob(time: context.date.timeIntervalSinceReferenceDate))
             }

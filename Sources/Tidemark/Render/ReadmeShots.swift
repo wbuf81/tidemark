@@ -5,14 +5,36 @@ import TidemarkCore
 /// The pictures the README shows (`readme-*`), composed from the real views: the main window and the
 /// first-run window drawn offscreen, the widget view itself, and a few plainly illustrative cards for
 /// the macOS steps (drawn in Tidemark's palette, never copies of Apple's screens). `scripts/make-readme-images.sh`
-/// copies them to docs/images. `readme-gif-N` are the five status frames of widget-status.gif.
+/// copies them to docs/images. `readme-gif-N` are the frames of working.gif (Claude Code starting on Personal and stopping).
 enum ReadmeShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The README's pictures", "The pictures docs/images is made from (`readme-*`), at the demo moment: the hero (the window on Week with the widget beside a Dock), the first-run steps, the widget beside the Dock, three illustrative cards for the macOS steps, and one frame per Claude Code status for the status GIF (`readme-gif-0` to `-4`: Idle, Thinking, Working, Needs you, Done). `scripts/make-readme-images.sh` turns them into the files in docs/images.")
+        ("The README's pictures", "The pictures docs/images is made from (`readme-*`), at the demo moment: the hero (the window on Week with the widget beside a Dock), the first-run steps, the widget beside the Dock, three illustrative cards for the macOS steps, and and one frame per step of working.gif (`readme-gif-0` to `-19`: the water still, choppy with bubbles as Claude Code starts on Personal, still again). `scripts/make-readme-images.sh` turns them into the files in docs/images.")
     }
 
-    /// The statuses the GIF cycles through, in order.
-    static let gifMoods: [CodeMood] = [.idle, .thinking, .tool, .permission, .done]
+    /// working.gif: `gifFrames` pictures `gifStep` seconds apart. Claude Code starts on Personal at the second
+    /// frame's moment (frame 0 is the still water), stops `gifStopAfter` seconds in, and the water has eased back
+    /// to flat by `gifStopAfter + easeDuration`.
+    static let gifFrames = 20
+    static let gifStep = 0.2
+    static let gifStopAfter = 2.8
+
+    /// Seconds into working at frame `i`.
+    static func gifTime(_ i: Int) -> Double { Double(i) * gifStep }
+
+    /// Whether Claude Code is on the plan in frame `i` (before the start and after the ease out the plan is idle).
+    static func gifWorking(_ i: Int) -> Bool {
+        let t = gifTime(i)
+        return t > 0 && t < gifStopAfter + WaterMotion.easeDuration
+    }
+
+    /// A card caught at one point of its working motion: `elapsed` seconds after Claude Code started, stopping
+    /// `stopAfter` seconds in (nil: not yet). No app is running and no clock ticks.
+    static func choppy(_ elapsed: Double, stopAfter: Double? = nil) -> WaterMotion.WorkingFrame {
+        WaterMotion.workingFrame(elapsed: elapsed, stopAfter: stopAfter)
+    }
+
+    /// The still picture's moment: both waves at their highest, the drift at full speed.
+    static let choppyPeak = choppy(WaterMotion.easeDuration / 2 + WaterMotion.chopCycle / 2)
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
         func shot(_ state: String, _ about: String, _ draw: @escaping @MainActor (Bool) -> NSBitmapImageRep?) -> Shot {
@@ -21,21 +43,23 @@ enum ReadmeShots: ShotProvider {
         func firstRun(_ step: Int, _ dark: Bool) -> NSBitmapImageRep? {
             let state = FirstRunState()
             state.step = step
-            let window = FirstRunController.frame(model: stage.demo(stage.scenarios[0], week: stage.week()), state: state, actions: FirstRunActions())
+            let window = FirstRunController.frame(model: stage.demo(stage.scenarios[0], week: stage.week()), state: state, actions: FirstRunActions(), style: .showcase)
             guard let image = Offscreen.image(of: window, dark: dark) else { return nil }
             return Renderer.picture(ReadmeFirstRun(window: image), dark: dark)
         }
         var shots: [Shot] = [
-            shot("hero", "The README's hero: a desktop on the sky with the menu bar's batteries, the main window on Usage and the widget beside a Dock (980 points wide)") { dark in
-                let model = readmePlans(stage, mood: .thinking)
+            shot("hero", "The README's hero: a desktop on the sky with the menu bar's batteries, the main window on Usage (cut under the plan cards) and the widget's water cards beside a Dock, Personal choppy (980 points wide)") { dark in
+                let model = readmePlans(stage, mood: .tool)
                 let window = MainWindowController.frame(model: model, actions: .none, section: .usage)
+                window.setContentSize(NSSize(width: 1180, height: ReadmeHero.windowHeight))
                 guard let image = Offscreen.image(of: window, dark: dark) else { return nil }
-                return Renderer.picture(ReadmeHero(window: image, model: readmePlans(stage, mood: .thinking), items: readmeBatteries(), dark: dark), dark: dark)
+                return Renderer.picture(ReadmeHero(window: image, model: readmePlans(stage, mood: .tool), items: readmeBatteries(), dark: dark)
+                    .environment(\.waterRenderMotion, choppyPeak), dark: dark)
             },
             shot("step-reads", "First run, step 2 of 4: What Tidemark reads") { firstRun(2, $0) },
             shot("step-plan-limits", "First run, step 3 of 4: Show your plan's limits? with Anthropic's warning") { firstRun(3, $0) },
-            shot("step-widget", "The widget beside the Dock") { dark in
-                Renderer.picture(ReadmeDockScene(model: stage.mock([.personal], mood: .thinking, week: stage.mockWeek())), dark: dark)
+            shot("step-widget", "The widget beside the Dock: a water card per plan") { dark in
+                Renderer.picture(ReadmeDockScene(model: stage.mock([.personal, .harbor], mood: nil, week: stage.mockWeek())), dark: dark)
             },
             shot("step-download", "Illustration: the Tidemark icon with an arrow into the Applications folder") { dark in
                 Renderer.picture(ReadmeDownload(), dark: dark)
@@ -47,86 +71,86 @@ enum ReadmeShots: ShotProvider {
                 Renderer.picture(ReadmeOpenAnyway(), dark: dark)
             },
         ]
-        for (i, mood) in gifMoods.enumerated() {
-            shots.append(shot("gif-\(i)", "Status GIF frame \(i + 1) of \(gifMoods.count): Claude Code \(mood.word) on the plan's chip, plan cards unchanged") { dark in
-                let model = stage.mock([.personal, .harbor], mood: mood, week: stage.mockWeek())
-                model.hooksConnected = true
-                return Renderer.picture(RenderWidgetScene(model: model, width: 560), dark: dark)
+        for i in 0..<gifFrames {
+            let working = gifWorking(i)
+            shots.append(shot("gif-\(i)", "working.gif frame \(i + 1) of \(gifFrames): \(working ? "Claude Code working on Personal, \(String(format: "%.1f", gifTime(i))) s in, its water \(gifTime(i) < gifStopAfter ? "swelling and drifting with bubbles" : "settling back")" : "both plans' water still")") { dark in
+                let model = readmePlans(stage, mood: working ? .tool : nil)
+                let motion = choppy(gifTime(i), stopAfter: gifStopAfter)
+                return Renderer.picture(RenderWidgetScene(model: model, width: 420).environment(\.waterRenderMotion, motion), dark: dark)
             })
         }
         // Click a plan: the widget alone, then its details card open above Harbor Labs.
         for open in [false, true] {
             shots.append(shot("click-\(open ? 1 : 0)", open ? "Click-a-plan GIF frame 2: Harbor Labs's details card open above its slot" : "Click-a-plan GIF frame 1: the widget alone") { dark in
-                Renderer.picture(ReadmeClickScene(model: readmePlans(stage, mood: .thinking), open: open), dark: dark)
+                Renderer.picture(ReadmeClickScene(model: readmePlans(stage, mood: nil), open: open), dark: dark)
             })
         }
-        // Feature tiles: one size, the subject centred and scaled to fit on the sky.
+        // Feature tiles: one size, one gutter, one corner radius and one shadow (`ReadmeTile`); the subject is
+        // centred and scaled to fit on the sky.
         func feature(_ name: String, _ about: String, maxScale: CGFloat = 1.6, _ subject: @escaping @MainActor (Bool) -> AnyView) -> Shot {
             shot("feature-\(name)", "Feature tile (880 \u{00D7} 560 points): \(about)") { dark in
                 ReadmeTile.draw(subject(dark), dark: dark, maxScale: maxScale)
             }
         }
-        func lift<V: View>(_ v: V) -> AnyView { AnyView(v.shadow(color: .black.opacity(0.22), radius: 14, y: 7).padding(24)) }
+        /// A rectangular capture (a window, a pane, a card of ours with square corners) in the tile's corner radius and border.
+        func framed<V: View>(_ v: V) -> AnyView { AnyView(v.clipShape(ReadmeTile.shape).overlay(ReadmeTile.shape.strokeBorder(Palette.line, lineWidth: 0.5))) }
         shots += [
-            feature("tide", "the widget with two plans, tides and the week") { _ in
-                lift(WidgetView(model: stage.mock([.personal, .harbor], mood: nil, week: stage.mockWeek()), actions: .none, width: 560).fixedSize())
+            feature("water", "the widget's two water cards, Personal 34% of its 5 hours with the water at 58% of the week, Harbor Labs 12% with the water at 81%", maxScale: 2.4) { _ in
+                AnyView(WidgetView(model: stage.mock([.personal, .harbor], mood: nil, week: stage.mockWeek()), actions: .none, width: 330).fixedSize())
             },
-            feature("status", "Needs you on Personal's chip, Harbor Labs out") { _ in
-                let model = stage.mock([.personal, .harborOut], mood: .permission, week: stage.mockWeek())
-                model.hooksConnected = true
-                return lift(WidgetView(model: model, actions: .none, width: 560).fixedSize())
+            feature("working", "Claude Code working on Personal: its water choppy with bubbles, Harbor Labs's flat", maxScale: 2.4) { _ in
+                AnyView(WidgetView(model: readmePlans(stage, mood: .tool), actions: .none, width: 330).fixedSize()
+                    .environment(\.waterRenderMotion, choppyPeak))
             },
-            feature("battery", "the menu bar's batteries", maxScale: 2.0) { dark in AnyView(ReadmeMenuBar(items: readmeBatteries(), dark: dark).shadow(color: .black.opacity(0.2), radius: 10, y: 5).padding(24)) },
-            feature("details", "Harbor Labs's details card") { _ in
-                lift(ReadmeDetailsCard(model: readmePlans(stage, mood: .thinking), orgID: DemoData.harbor.id))
+            feature("battery", "the menu bar's batteries", maxScale: 2.0) { dark in AnyView(ReadmeMenuBar(items: readmeBatteries(), dark: dark)) },
+            feature("details", "Harbor Labs's details card: the water header, then the run-out forecast, pace, the week as a line and the busiest hours", maxScale: 1.6) { _ in
+                AnyView(ReadmeDetailsCard(model: readmePlans(stage, mood: nil), orgID: DemoData.harbor.id))
             },
             feature("usage", "the Usage page, top of the page") { _ in
                 let model = stage.mock([MockPlan.personal.withFable(31), MockPlan.harbor.withFable(6)], mood: nil, claudeCode: DemoData.harbor)
-                return lift(RenderUsageScene(model: model, width: 980, selection: nil)
-                    .frame(height: 740, alignment: .top).clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)))
+                return framed(RenderUsageScene(model: model, width: 980, selection: nil)
+                    .frame(height: 580, alignment: .top).clipped())
             },
             feature("week", "the Week section") { dark in
                 let model = stage.mock([.personal, .harbor], mood: nil)
                 let window = MainWindowController.frame(model: model, actions: .none, section: .week, calendar: DemoCalendar.store(), now: { stage.now })
                 guard let image = Offscreen.image(of: window, dark: dark) else { return AnyView(EmptyView()) }
-                return AnyView(ReadmeWindowImage(image, width: image.size.width).padding(24))
+                return AnyView(ReadmeWindowImage(image, width: image.size.width, shadow: false))
             },
             feature("report", "the weekly report, written by Claude Code", maxScale: 1.4) { _ in
                 let demo = DemoCalendar.store()
                 let week = demo.week(containing: stage.now.addingTimeInterval(-7 * 86400), weekStart: .monday, now: stage.now)
                 let model = ReportModel(week: week, settings: stage.model().settings, store: demo, actions: .none, now: { stage.now }, tab: .claude, phase: .idle)
-                return lift(ReportCard(model: model).frame(width: 560)
-                    .background(Palette.tile)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)))
+                return framed(ReportCard(model: model).frame(width: 560).background(Palette.tile))
             },
             feature("trends", "Trends, eight weeks by project") { dark in
                 let settings = stage.model().settings
                 settings.weekStart = .monday
                 let model = TrendsPaneModel(store: DemoCalendar.store(), settings: settings, now: { DemoCalendar.now })
                 guard let image = readmePane(TrendsPane(model: model, onOpenWeek: { _ in }), size: NSSize(width: 960, height: 300), dark: dark) else { return AnyView(EmptyView()) }
-                return AnyView(ReadmeWindowImage(image, width: image.size.width).padding(24))
+                return AnyView(ReadmeWindowImage(image, width: image.size.width, shadow: false))
             },
-            feature("notch", "the open notch, cut to the screen's corner", maxScale: 1.8) { _ in
-                let model = stage.mock([.personal, .harbor], mood: .thinking)
+            feature("notch", "the notch at rest (two tiny glasses and their numbers) above the notch open (the same water cards on black), each cut to the screen's corner", maxScale: 1.8) { _ in
+                let model = stage.mock([.personal, .harbor], mood: nil)
                 model.settings.notchLook = .hardware
-                // The tile is 590 points wide with the open notch at its right end: keep only the part that hangs
-                // from the screen's top edge, not the black shoulder to its left.
-                return AnyView(NotchTile(model: model, open: true)
-                    .offset(x: -170)
-                    .frame(width: 420, height: 116, alignment: .topLeading)
-                    .background(ReadmeSky())
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.2), radius: 12, y: 6).padding(24))
+                // The tile is 590 points wide with the notch at its right end: keep only the part that hangs from
+                // the screen's top edge, not the shoulder to its left.
+                func crop(_ open: Bool, height: CGFloat) -> some View {
+                    NotchTile(model: model, open: open)
+                        .offset(x: -170)
+                        .frame(width: 420, height: height, alignment: .topLeading)
+                        .background(ReadmeSky())
+                        .clipShape(ReadmeTile.shape)
+                        .overlay(ReadmeTile.shape.strokeBorder(Palette.line, lineWidth: 0.5))
+                }
+                return AnyView(VStack(spacing: 16) { crop(false, height: 72); crop(true, height: 116) })
             },
             feature("private", "first run's What Tidemark reads", maxScale: 1.3) { dark in
                 let state = FirstRunState()
                 state.step = 2
-                let window = FirstRunController.frame(model: stage.demo(stage.scenarios[0], week: stage.week()), state: state, actions: FirstRunActions())
+                let window = FirstRunController.frame(model: stage.demo(stage.scenarios[0], week: stage.week()), state: state, actions: FirstRunActions(), style: .showcase)
                 guard let image = Offscreen.image(of: window, dark: dark) else { return AnyView(EmptyView()) }
-                return AnyView(ReadmeWindowImage(image, width: image.size.width).padding(24))
+                return AnyView(ReadmeWindowImage(image, width: image.size.width, shadow: false))
             },
         ]
         return shots
@@ -148,7 +172,7 @@ struct ReadmeDesktop: View {
 
 /// The README's sample plans (Personal 58%, Harbor Labs 81%) and week, as every widget picture draws them.
 @MainActor func readmePlans(_ stage: RenderStage, mood: CodeMood?) -> AppModel {
-    stage.mock([.personal, .harbor], mood: mood, week: stage.mockWeek())
+    stage.mock([.personal, .harbor], mood: mood, week: stage.mockWeek(), working: mood == .tool)
 }
 
 /// The menu bar's batteries for the same plans: Personal 42% left, Harbor Labs 19% left and running out early.
@@ -178,17 +202,22 @@ struct ReadmeSky: View {
     }
 }
 
-/// Every feature tile is 880 \u{00D7} 560 points: the subject is measured, then scaled to fit with room round it, never past `maxScale`.
+/// Every feature tile is 880 \u{00D7} 560 points: the subject is measured, then scaled to fit with the same gutter
+/// round it, never past `maxScale`, and lifted by the same shadow; captures share one corner radius.
 enum ReadmeTile {
     static let size = CGSize(width: 880, height: 560)
+    /// The least room between the subject and the tile's edge, in points.
+    static let gutter: CGFloat = 44
+    static let cornerRadius: CGFloat = 12
+    static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous) }
 
     @MainActor static func draw(_ subject: AnyView, dark: Bool, maxScale: CGFloat) -> NSBitmapImageRep? {
         guard let probe = Renderer.picture(subject.fixedSize(), dark: dark), probe.pixelsWide > 0 else { return nil }
         let w = CGFloat(probe.pixelsWide) / 2, h = CGFloat(probe.pixelsHigh) / 2
-        let scale = min((size.width - 56) / w, (size.height - 56) / h, maxScale)
+        let scale = min((size.width - 2 * gutter) / w, (size.height - 2 * gutter) / h, maxScale)
         let tile = ZStack {
             ReadmeSky()
-            subject.fixedSize().scaleEffect(scale)
+            subject.fixedSize().shadow(color: .black.opacity(0.22), radius: 14, y: 7).scaleEffect(scale)
         }
         .frame(width: size.width, height: size.height)
         .clipped()
@@ -242,7 +271,8 @@ struct ReadmeClickScene: View {
                 if open {
                     ReadmeDetailsCard(model: model, orgID: DemoData.harbor.id)
                         .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
-                        .padding(.leading, 232 + 116 - 150)
+                        // Centred over Harbor Labs's card (the second of two in the 560 pt widget).
+                        .padding(.leading, CGFloat(WaterLayout.cardWidth(total: 560, count: 2) * 1.5 + WaterLayout.gap) - DetailsPlacement.width / 2)
                 }
             }
             WidgetView(model: model, actions: .none, width: 560).fixedSize()
@@ -256,18 +286,39 @@ struct ReadmeClickScene: View {
 struct ReadmeWindowImage: View {
     let rep: NSBitmapImageRep
     let width: CGFloat
-    init(_ rep: NSBitmapImageRep, width: CGFloat) { self.rep = rep; self.width = width }
+    var shadow = true
+    /// Rows of the picture (in its own points) left out and the seam blended over `fade` points, to take a blank
+    /// stretch out of a tall window.
+    var cut: ClosedRange<CGFloat>?
+    var fade: CGFloat = 30
+    init(_ rep: NSBitmapImageRep, width: CGFloat, shadow: Bool = true, cut: ClosedRange<CGFloat>? = nil) {
+        self.rep = rep; self.width = width; self.shadow = shadow; self.cut = cut
+    }
     var body: some View {
         let ratio = CGFloat(rep.pixelsHigh) / CGFloat(rep.pixelsWide)
-        Group {
+        let scale = width / rep.size.width
+        let full = width * ratio
+        let removed = cut.map { ($0.upperBound - $0.lowerBound) * scale } ?? 0
+        let seam = (cut?.lowerBound ?? 0) * scale
+        let image = Group {
             if let cg = rep.cgImage {
                 Image(decorative: cg, scale: 1).resizable().interpolation(.high)
             } else { Color.clear }
         }
-        .frame(width: width, height: width * ratio)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
+        .frame(width: width, height: full)
+        ZStack(alignment: .top) {
+            image.frame(height: full - removed, alignment: .top).clipped()
+            if cut != nil {
+                image.offset(y: -removed).frame(height: full - removed, alignment: .top).clipped()
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: seam / (full - removed)),
+                                                 .init(color: .black, location: (seam + fade * scale) / (full - removed))],
+                                         startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .frame(width: width, height: full - removed)
+        .clipShape(ReadmeTile.shape)
+        .overlay(ReadmeTile.shape.strokeBorder(Palette.line, lineWidth: 0.5))
+        .shadow(color: .black.opacity(shadow ? 0.22 : 0), radius: 14, y: 7)
     }
 }
 
@@ -376,6 +427,10 @@ struct ReadmeDockScene: View {
 }
 
 struct ReadmeHero: View {
+    /// The window's content height: short enough to end under the plan cards, not in the middle of the chart.
+    static let windowHeight: CGFloat = 600
+    /// The stretch of the window's picture, in its points, between the waves and the plan cards: plain sky, taken out.
+    static let deadSky: ClosedRange<CGFloat> = 298...352
     let window: NSBitmapImageRep
     @ObservedObject var model: AppModel
     var items: [MenuBarBatteries.Item]
@@ -394,7 +449,7 @@ struct ReadmeHero: View {
             .padding(.horizontal, 14).frame(height: 28)
             .background(dark ? Color(red: 0.04, green: 0.05, blue: 0.12).opacity(0.55) : Color.white.opacity(0.55))
             Spacer().frame(height: 30)
-            ReadmeWindowImage(window, width: 800)
+            ReadmeWindowImage(window, width: 800, cut: ReadmeHero.deadSky)
             Spacer().frame(height: 30)
             ReadmeDockRow(model: model, widgetWidth: 560, dockTiles: 3)
             Spacer().frame(height: 24)
