@@ -44,7 +44,7 @@ struct WaterPalette {
     static let dawn = WaterPalette(
         faceTop: hx(0xF2C3C3), faceBottom: hx(0xFFE8CF), border: lightEdge.border, highlight: lightEdge.highlight,
         fg: hx(0x2B1F2C), dim: hx(0x3E2C3C, 0.72), redInk: hx(0xB83A2E),
-        top: hx(0xA9C6EE), mid: hx(0x6A95DD), bottom: hx(0x3A5EC0), back: hx(0xFFD7C4), glow: hx(0xFFC2A8), crest: hx(0xFFF2E8),
+        top: hx(0x7FA6E6), mid: hx(0x5585D8), bottom: hx(0x3459BC), back: hx(0xFFD7C4), glow: hx(0xFFC2A8), crest: hx(0xFFF2E8),
         backOpacity: 0.5, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.15, faceMid: hx(0xFADBCB), band: .dawn)
     static let day = WaterPalette(
         faceTop: hx(0x98C8FF), faceBottom: hx(0xE3F1FF), border: lightEdge.border, highlight: lightEdge.highlight,
@@ -54,7 +54,7 @@ struct WaterPalette {
     static let sunset = WaterPalette(
         faceTop: hx(0x352B6A), faceBottom: hx(0xEE8A5C), border: darkEdge.border, highlight: darkEdge.highlight,
         fg: hx(0xFFF4EC), dim: hx(0xFFEADE, 0.8), redInk: hx(0xFF8E7E),
-        top: hx(0xE2968A), mid: hx(0x8459AE), bottom: hx(0x2B3590), back: hx(0xFFB088), glow: hx(0xFF946A), crest: hx(0xFFE1CC),
+        top: hx(0xC2717F), mid: hx(0x7550A6), bottom: hx(0x2B3590), back: hx(0xFFB088), glow: hx(0xFF946A), crest: hx(0xFFE1CC),
         backOpacity: 0.42, amber: hx(0xF5A524), red: hx(0xF2584A), stateGlow: 0.2, faceMid: hx(0x9C4C7C), band: .sunset)
     static let night = WaterPalette(
         faceTop: hx(0x04060F), faceBottom: hx(0x18214B), border: darkEdge.border, highlight: darkEdge.highlight,
