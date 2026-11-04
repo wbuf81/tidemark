@@ -91,7 +91,7 @@ struct WeekGrid: View {
                     ForEach(Array(item.spans.enumerated()), id: \.offset) { index, span in
                         let top = offset(span.start, d, range) + 1
                         let h = max(offset(span.end, d, range) - offset(span.start, d, range) - 2, 16)
-                        Block(item: item, height: h, narrow: laneWidth < 60)
+                        Block(item: item, height: h, width: max(laneWidth - 6, 8), narrow: laneWidth < 60)
                             .frame(width: max(laneWidth - 6, 8), height: h)
                             .offset(x: CGFloat(place.lane) * laneWidth + 3, y: top)
                             // Where sessions share the last lane, the earliest sits on top.
@@ -121,21 +121,39 @@ struct WeekGrid: View {
     private struct Block: View {
         let item: WeekItem
         let height: CGFloat
+        /// The block's width, bar and padding included.
+        let width: CGFloat
         var narrow = false
+
+        private static let font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        private static let barWidth: CGFloat = 3
+        private static let padding: CGFloat = 4
+
+        /// A block too narrow for three letters and the ellipsis shows no title, only its bar: "…" or "Of…"
+        /// says nothing. The full title stays in VoiceOver's label.
+        private var showsTitle: Bool {
+            func measure(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: Self.font]).width }
+            let room = width - Self.barWidth - 2 * Self.padding
+            return min(measure(item.title), measure(String(item.title.prefix(3)) + "…")) <= room
+        }
 
         var body: some View {
             let tone = Palette.c[min(item.colorIndex, 6)]
             let shape = RoundedRectangle(cornerRadius: 3)
             HStack(spacing: 0) {
                 Rectangle().fill(tone).frame(width: 3)
-                Text(item.title)
-                    .font(Theme.font(10.5, .semibold))
-                    .foregroundStyle(Palette.bright)
-                    .lineLimit(height > 34 && !narrow ? 2 : 1)
-                    .truncationMode(.tail)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if showsTitle {
+                    Text(item.title)
+                        .font(Theme.font(10.5, .semibold))
+                        .foregroundStyle(Palette.bright)
+                        .lineLimit(height > 34 && !narrow ? 2 : 1)
+                        .truncationMode(.tail)
+                        .padding(.horizontal, Self.padding)
+                        .padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    Spacer(minLength: 0)
+                }
             }
             .background(tone.opacity(0.18))
             .background(Palette.tile)
