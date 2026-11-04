@@ -425,7 +425,10 @@ struct WaterCardView: View {
         let animates = !reduceMotion && renderStyle == .live && !old
         let inputs = WaterDriver.Inputs(hasReading: glance != nil, used: used, wants: inUse && windowRuns, animates: animates)
         let state = animates ? driver.state : nil
-        Group {
+        // A ZStack, not a Group: a Group hands each modifier below to its branches, so when the motion stops and the
+        // branch switches, the frame reader is rebuilt and the click reads a removed view (a zero frame: the details
+        // card opened at the screen's left edge), and the appear/disappear hooks fire on every switch.
+        ZStack {
             if let state, state.running(at: Date()) {
                 TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
                     card(glance, old: old, used: used, inUse: inUse, state: state, now: context.date)
