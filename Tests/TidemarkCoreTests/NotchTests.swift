@@ -38,11 +38,13 @@ import Testing
     @Test func theOpenNotchHoldsTheWidgetsWaterCards() {
         #expect(NotchSizing.openHeight == 102)
         #expect(NotchSizing.openHeight == WaterLayout.stripCardHeight(compact: false) + 2 * NotchSizing.openPadding)
-        #expect(NotchSizing.openWidth(orgs: 2, size: .m) == 20 + 2 * 120 + 8)
-        #expect(NotchSizing.openWidth(orgs: 2, size: .l) == 20 + 2 * 160 + 8)
-        #expect(NotchSizing.openWidth(orgs: 3, size: .m) == 20 + 3 * 120 + 16)
-        #expect(NotchSizing.openWidth(orgs: 1, size: .m) == 20 + 120)
-        #expect(NotchSizing.openWidth(orgs: 0, size: .m) == 20 + 120)
+        // 20 pt of padding, then the cards (120 pt at M, 160 at L) with 8 pt gaps. Plain numbers: Xcode 16's compiler
+        // can't type-check an #expect with a long literal sum in time.
+        #expect(NotchSizing.openWidth(orgs: 2, size: .m) == 268)   // 20 + 2×120 + 8
+        #expect(NotchSizing.openWidth(orgs: 2, size: .l) == 348)   // 20 + 2×160 + 8
+        #expect(NotchSizing.openWidth(orgs: 3, size: .m) == 396)   // 20 + 3×120 + 16
+        #expect(NotchSizing.openWidth(orgs: 1, size: .m) == 140)   // 20 + 120
+        #expect(NotchSizing.openWidth(orgs: 0, size: .m) == 140)
     }
 
     @Test func eachOpenCardGetsTheFullCardAtBothSizes() {
@@ -54,9 +56,11 @@ import Testing
     }
 
     @Test func plansLimitsOffOpenToTheStatusCardAndTheWeekCard() {
-        #expect(LimitsOffCards.statusWidth == 92 && LimitsOffCards.weekWidth == 148 && LimitsOffCards.height == 82)
-        #expect(NotchSizing.openWidth(limitsOff: true, weekCard: true) == 20 + 92 + 8 + 148)
-        #expect(NotchSizing.openWidth(limitsOff: true, weekCard: false) == 20 + 92)
+        #expect(LimitsOffCards.statusWidth == 92)
+        #expect(LimitsOffCards.weekWidth == 148)
+        #expect(LimitsOffCards.height == 82)
+        #expect(NotchSizing.openWidth(limitsOff: true, weekCard: true) == 268)   // 20 + 92 + 8 + 148
+        #expect(NotchSizing.openWidth(limitsOff: true, weekCard: false) == 112)  // 20 + 92
     }
 
     @Test func opensNoNarrowerThanRest() {
