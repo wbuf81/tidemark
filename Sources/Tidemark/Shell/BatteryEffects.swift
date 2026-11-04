@@ -25,8 +25,11 @@ final class BatteryEffects {
     }
     static let dotColor = NSColor(srgbRed: 0x25 / 255, green: 0x63 / 255, blue: 0xEB / 255, alpha: 1)
     static let dotSize: CGFloat = 7, dotRing: CGFloat = 1.5
-    /// The dot's centre, beyond the battery's top-right corner (the mockup's `right: -4px; top: -4px`).
-    static func dotCentre(batteryWidth w: CGFloat) -> CGPoint { CGPoint(x: w + 0.5, y: -0.5) }   // y from the battery's top, up is negative
+    /// The dot's centre, above the battery's top-right corner and clear of the nub (which starts 4 pt below the top)
+    /// and of the percentage after it (which starts about 4 pt past the battery): the dot's lower edge sits 1 pt
+    /// below the battery's top, its right edge 1.5 pt past the nub's tip. The live layer (`build`) and the render's
+    /// still (`MenuBarIcon.batteryTitleImage`) both place it here.
+    static func dotCentre(batteryWidth w: CGFloat) -> CGPoint { CGPoint(x: w - 2, y: -2.5) }   // y from the battery's top, up is negative
     static let frameRate = CAFrameRateRange(minimum: 8, maximum: 12, preferred: 10)
 
     private final class Entry {
