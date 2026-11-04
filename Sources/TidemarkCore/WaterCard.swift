@@ -15,6 +15,10 @@ public enum WaterLayout {
 
     public static func isCompact(cardWidth: Double) -> Bool { cardWidth < compactBelow }
 
+    /// Under 73 pt the name row (11 + 9 pt padding, the 8 pt shape and its 5 pt gap) leaves less than 40 pt for the
+    /// name, too little for a few letters and "…": the card shows the name's first letter alone.
+    public static func nameInitialOnly(cardWidth: Double) -> Bool { cardWidth < 73 }
+
     /// What a height keeps. Every card in a row uses the same one.
     public struct Fit: Equatable, Sendable {
         /// The "7d ↺ Fri 4 AM" row under the numbers.

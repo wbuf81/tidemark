@@ -16,6 +16,14 @@ import Testing
         #expect(!WaterLayout.isCompact(cardWidth: 100))
     }
 
+    /// A card too narrow for a few letters of the name shows its first letter alone, not "P…".
+    @Test func aVeryNarrowCardShowsTheInitialOnly() {
+        #expect(WaterLayout.nameInitialOnly(cardWidth: 58))
+        #expect(WaterLayout.nameInitialOnly(cardWidth: 72.9))
+        #expect(!WaterLayout.nameInitialOnly(cardWidth: 73))
+        #expect(!WaterLayout.nameInitialOnly(cardWidth: 120))
+    }
+
     @Test func theFullCardAtTodaysHeight() {
         let fit = WaterLayout.fit(room: 82, compact: false)
         #expect(fit.weekRow && fit.fiveReset && fit.fiveLine)

@@ -480,7 +480,8 @@ struct WaterCardView: View {
     private func nameRow(_ state: PlanState?, old: Bool, p: WaterPalette) -> some View {
         HStack(spacing: 5 * k) {
             StateShape(state, hollow: old, size: 8 * k)
-            Text(org.name).font(.system(size: 11 * k, weight: .medium)).foregroundStyle(p.dim).lineLimit(1).truncationMode(.tail)
+            Text(WaterLayout.nameInitialOnly(cardWidth: Double(width)) ? String(org.name.prefix(1)) : org.name)
+                .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(p.dim).lineLimit(1).truncationMode(.tail)
         }
         .frame(height: 14 * k)
     }
