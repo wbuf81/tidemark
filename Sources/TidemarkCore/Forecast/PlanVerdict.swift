@@ -1,13 +1,11 @@
 import Foundation
 
-/// What a plan says about itself under the forecast pie: one full line, two short ones for a small
-/// pie, and the two extra lines the details card adds when the week runs out early.
+/// What a plan says about itself: one full line, and the two extra lines the details card adds when the week
+/// runs out early.
 public struct PlanVerdict: Equatable, Sendable {
     public var state: PlanState
     /// Full width.
     public var line: String
-    /// Two short lines beside a small pie.
-    public var short: [String]
     /// "34 h until empty, if the pace holds"
     public var untilEmpty: String?
     /// "Locked 59 h, back Sun 9 AM"
@@ -48,10 +46,10 @@ public struct PlanVerdict: Equatable, Sendable {
     public static func make(reading r: Reading, forecast: WeekForecast?, state: PlanState, now: Date,
                             formatting: Formatting, thresholds: Thresholds = Thresholds()) -> PlanVerdict {
         func time(_ date: Date) -> String { formatting.dayTime(date, now: now) }
-        func verdict(_ line: String, _ short: [String]) -> PlanVerdict {
-            PlanVerdict(state: state, line: line, short: short)
+        func verdict(_ line: String) -> PlanVerdict {
+            PlanVerdict(state: state, line: line)
         }
-        guard let reset = r.weekResetsAt else { return verdict("Not started", ["Not", "started"]) }
+        guard let reset = r.weekResetsAt else { return verdict("Not started") }
 
         var result: PlanVerdict
         switch state {
@@ -60,32 +58,32 @@ public struct PlanVerdict: Equatable, Sendable {
             let (kind, back) = outUntil(r, thresholds: thresholds)
             switch kind {
             case .weekFull:
-                result = back.map { verdict("Out until \(time($0))", ["Out", time($0)]) } ?? verdict("Out", ["Out"])
+                result = back.map { verdict("Out until \(time($0))") } ?? verdict("Out")
             case .sessionFull:
-                result = back.map { verdict("5 hours out until \(time($0))", ["5h out", time($0)]) } ?? verdict("5 hours out", ["5h", "out"])
+                result = back.map { verdict("5 hours out until \(time($0))") } ?? verdict("5 hours out")
             case .weekNearly:
                 let left = "\(max(Int(r.weekLeft.rounded()), 1))% left"
-                result = verdict("Nearly out · \(left)", ["Nearly out", left])
+                result = verdict("Nearly out · \(left)")
             case .sessionNearly:
-                result = verdict("5 hours nearly used", ["5h", "nearly used"])
+                result = verdict("5 hours nearly used")
             }
         case .runsOutEarly:
             if let out = forecast?.runsOutAt, forecast?.runsOutEarlyByHours != nil {
                 // An old reading's forecast can already be over: say so, not a time in the past.
-                result = out > now ? verdict("Runs out \(time(out))", ["Empty", time(out)])
-                                   : verdict("Ran out about \(time(out)), if the pace held", ["Ran out", "about \(time(out))"])
+                result = out > now ? verdict("Runs out \(time(out))")
+                                   : verdict("Ran out about \(time(out)), if the pace held")
             } else {
-                result = verdict("5 hours nearly used", ["5h", "nearly used"])
+                result = verdict("5 hours nearly used")
             }
         case .fine:
             if forecast?.settling == true {
                 let left = "\(Formatting.percent(r.weekLeft)) left"
-                result = verdict("New week · \(left)", ["New week", left])
+                result = verdict("New week · \(left)")
             } else if let unused = forecast?.unused, unused >= thresholds.onPaceUnused {
                 let percent = "~\(Formatting.percent(unused))"
-                result = verdict("\(percent) left at reset", [percent, "spare"])
+                result = verdict("\(percent) left at reset")
             } else {
-                result = verdict("On pace to use it all", ["On", "pace"])
+                result = verdict("On pace to use it all")
             }
         }
 

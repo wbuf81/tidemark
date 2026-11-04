@@ -126,9 +126,9 @@ final class DockController {
     /// The width the widget would be drawn at snapped to `point`, on screen: the owner's,
     /// narrowed to the gap beside the Dock there.
     private func drawnWidth(at point: SnapPoint, screen: NSScreen, dockWidth: Double?) -> Double {
-        let orgs = model.orgs.count, advice = model.advice != nil
-        let wanted = WidgetSizing.clampWidth(model.settings.widgetWidth, orgs: orgs, advice: advice)
-        let minimum = WidgetSizing.widthRange(orgs: orgs, advice: advice).lowerBound
+        let orgs = model.orgs.count
+        let wanted = WidgetSizing.clampWidth(model.settings.widgetWidth, orgs: orgs)
+        let minimum = WidgetSizing.widthRange(orgs: orgs).lowerBound
         let scale = Double(model.widgetScale)
         return WidgetSizing.fittedWidth(wanted: wanted * scale, minimum: minimum * scale, spot: .snapped(point),
                                         fitBesideDock: model.settings.fitBesideDock, screen: screen.frame,
@@ -170,7 +170,7 @@ final class DockController {
 
     private func clampedWidth(_ width: Double) -> Double {
         model.vertical ? WidgetSizing.clampStrip(width)
-            : WidgetSizing.clampWidth(width, orgs: model.orgs.count, advice: model.advice != nil)
+            : WidgetSizing.clampWidth(width, orgs: model.orgs.count)
     }
 
     // MARK: Resizing
@@ -197,8 +197,7 @@ final class DockController {
                     model.settings.stripWidth = width
                 }
             } else {
-                let saved = WidgetSizing.clampWidth(model.settings.widgetWidth, orgs: model.orgs.count,
-                                                    advice: model.advice != nil)
+                let saved = WidgetSizing.clampWidth(model.settings.widgetWidth, orgs: model.orgs.count)
                 if let width = WidgetSizing.widthToSave(start: r.startWidth, end: r.width, saved: saved,
                                                         narrowed: r.startWidth < saved - 0.5) {
                     model.settings.widgetWidth = width
@@ -233,8 +232,7 @@ final class DockController {
         var natural = CGSize(width: current.width / appliedScale, height: current.height / appliedScale)
         if !vertical {
             // From the width wanted, not the one drawn: that is narrowed by the scale chosen here.
-            let wanted = WidgetSizing.clampWidth(resizing?.width ?? settings.widgetWidth, orgs: model.orgs.count,
-                                                 advice: model.advice != nil)
+            let wanted = WidgetSizing.clampWidth(resizing?.width ?? settings.widgetWidth, orgs: model.orgs.count)
             natural.width = wanted * contentScale
         }
         let ownerScale = WidgetLayout.fittedScale(settings.sizeScale * pinchFactor, natural: natural,
@@ -253,9 +251,9 @@ final class DockController {
             let width = CGFloat(WidgetSizing.clampStrip(resizing?.width ?? settings.stripWidth))
             if abs(model.stripLayoutWidth - width) > 0.01 { model.stripLayoutWidth = width; return }
         } else {
-            let orgs = model.orgs.count, advice = model.advice != nil
-            let wanted = WidgetSizing.clampWidth(resizing?.width ?? settings.widgetWidth, orgs: orgs, advice: advice)
-            let minimum = WidgetSizing.widthRange(orgs: orgs, advice: advice).lowerBound
+            let orgs = model.orgs.count
+            let wanted = WidgetSizing.clampWidth(resizing?.width ?? settings.widgetWidth, orgs: orgs)
+            let minimum = WidgetSizing.widthRange(orgs: orgs).lowerBound
             let drawn = WidgetSizing.fittedWidth(wanted: wanted * scale, minimum: minimum * scale, spot: settings.widgetSpot,
                                                  fitBesideDock: settings.fitBesideDock, screen: screen.frame,
                                                  visible: screen.visibleFrame, dockWidth: dockWidth) / scale

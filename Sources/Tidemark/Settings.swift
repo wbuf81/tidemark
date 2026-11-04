@@ -56,7 +56,7 @@ final class Settings: ObservableObject {
     /// Which limit is the water card's big number, and which the water's level shows.
     @Published var bigNumber: WidgetLimit { didSet { defaults.set(bigNumber.rawValue, forKey: "bigNumber") } }
     @Published var waterShows: WidgetLimit { didSet { defaults.set(waterShows.rawValue, forKey: "waterShows") } }
-    /// The week band at the end of the widget; off leaves it out.
+    /// The week card of the widget with plan limits off; off leaves it out.
     @Published var showWeekBand: Bool { didSet { defaults.set(showWeekBand, forKey: "showWeekBand") } }
     /// Bubbles rise in a plan's water while Claude Code works on it. Before the in-use styles went, "Off" was a style:
     /// an old saved `effectStyle` of "off" still turns them off.

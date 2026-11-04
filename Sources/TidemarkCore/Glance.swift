@@ -49,12 +49,6 @@ public struct GlanceLimit: Equatable, Sendable {
     /// How many cells its bar is cut into: one per hour of the 5-hour window, one per day of the week.
     public var cells: Int { kind == .session ? 5 : 7 }
 
-    /// How much of cell `index` (0 = first) is filled, 0...1: the fill runs on across the cells.
-    public func cellFill(_ index: Int) -> Double {
-        guard let used else { return 0 }
-        return min(max(min(max(used, 0), 100) / 100 * Double(cells) - Double(index), 0), 1)
-    }
-
     /// Full, or running out before it resets: the medium widget shows the note instead of the bar.
     public var isUrgent: Bool {
         switch note {
@@ -71,7 +65,6 @@ public struct Glance: Equatable, Sendable {
 
     /// The one to mention when there's room for one note: a 5-hour window that's amber or red
     /// and more urgent than the week; otherwise the week.
-    public var mostUrgent: GlanceLimit { session.tone >= .amber && session.tone > week.tone ? session : week }
 
     public static func make(_ reading: Reading, history: [Reading], now: Date, thresholds t: Thresholds = Thresholds()) -> Glance {
         let r = reading.adjusted(to: now)

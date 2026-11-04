@@ -201,7 +201,7 @@ extension Notification.Name {
 }
 
 /// Whether the windows holding the cards are on screen: the drift stops when they are hidden or covered, the
-/// screens sleep or the session is switched away (the same `WaveGate` the tide's waves answer to).
+/// screens sleep or the session is switched away (the same `WaveGate` the menu bar batteries answer to).
 @MainActor final class MotionGate: ObservableObject {
     @Published private(set) var runs = true
     var gate = WaveGate() { didSet { runs = gate.windowVisible && gate.screensAwake && gate.sessionActive } }

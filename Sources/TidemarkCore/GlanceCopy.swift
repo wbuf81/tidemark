@@ -80,20 +80,6 @@ public enum GlanceCopy {
         return "Read at \(formatting.dayTime(time, now: now))"
     }
 
-    /// The strip's one note, saying which limit it means: "5h full 12:24 PM", "wk runs out Sat 2 PM".
-    public static func stripNote(_ glance: Glance, asOf: Date? = nil, now: Date, formatting: Formatting) -> String {
-        let urgent = glance.mostUrgent
-        if urgent.kind == .session {
-            switch urgent.note {
-            case .fullAt(let date): return "5h full \(formatting.hour(date))"
-            case .backAt(let date): return "5h back \(formatting.hour(date))"
-            case .resets(let date): return "5h ↺ \(formatting.hour(date))"
-            default: return "5h not started"
-            }
-        }
-        return "wk " + Copy.weekNote(urgent, asOf: asOf, now: now, formatting: formatting).text
-    }
-
     /// A plan's line in a menu: "Personal  week 58% · 5h 34%", or what is urgent about it,
     /// "Harbor Labs  runs out Sat 2 PM".
     public static func menuLine(_ org: Org, glance: Glance?, now: Date = Date(), formatting: Formatting = Formatting()) -> String {

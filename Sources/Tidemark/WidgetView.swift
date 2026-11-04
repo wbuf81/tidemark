@@ -1,9 +1,8 @@
 import SwiftUI
 import TidemarkCore
 
-/// The always-on widget: one glance per org at the size its width allows (see `WidgetSizing`),
-/// plus the switch band when there's advice. A horizontal bar as tall as the Dock, or a strip on
-/// the left and right edges. Contents scale with the Dock's icon size and the owner's text size.
+/// The always-on widget: one water card per plan (see `WaterLayout`). A horizontal bar as tall as the Dock, or a strip
+/// on the left and right edges. Contents scale with the Dock's icon size and the owner's text size.
 struct WidgetView: View {
     @ObservedObject var model: AppModel
     var actions: AppActions
@@ -31,13 +30,13 @@ struct WidgetView: View {
     @Environment(\.renderStyle) private var renderStyle
 
     /// One water card per plan with clear desktop between them, or one card with a message. The verdicts,
-    /// Claude Code's chip, the switch band and the week band are not drawn here.
+    /// Claude Code's chip and the switch band are not drawn here.
     @ViewBuilder
     private var bar: some View {
         if model.limitsOff {
             limitsOffBar
         } else {
-            let total = WidgetSizing.layout(width: Double(layoutWidth), orgs: model.orgs.count, advice: model.advice != nil).width
+            let total = WidgetSizing.clampWidth(Double(layoutWidth), orgs: model.orgs.count)
             Group {
                 if let message = model.widgetMessage {
                     ZStack { WaterFace(k: k); MessageCard(message: message, k: k, actions: actions, inset: 12) }

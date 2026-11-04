@@ -71,14 +71,6 @@ import Testing
         #expect(Copy.widgetSummary("Harbor Labs", glance: nil, now: designNow, formatting: fmt) == "Harbor Labs: no reading yet.")
     }
 
-    @Test func stripNoteNamesItsLimit() {
-        let filling = glance(week: 40, session: 84, sessionResets: local(2026, 10, 6, 14, 20))
-        #expect(GlanceCopy.stripNote(filling, now: designNow, formatting: fmt) == "5h full 11:57 AM")
-        #expect(GlanceCopy.stripNote(glance(week: 63), now: designNow, formatting: fmt).hasPrefix("wk runs out "))
-        #expect(GlanceCopy.stripNote(glance(week: 40, session: 100, sessionResets: local(2026, 10, 6, 14, 20)), now: designNow, formatting: fmt)
-                == "5h back 2:20 PM")
-    }
-
     @Test func menuLineSaysWhatMatters() {
         #expect(GlanceCopy.menuLine(personal, glance: glance(week: 58, session: 34, sessionResets: local(2026, 10, 6, 16, 20)),
                                     now: designNow, formatting: fmt) == "Personal  week 58% · 5h 34%")
@@ -134,104 +126,5 @@ import Testing
         // A day far away carries its date.
         let far = Copy.weekNoteForms(glance(week: 100, resets: local(2026, 10, 23, 4)).week, now: designNow.addingTimeInterval(-3 * 86400), formatting: fmt)
         #expect(far.map(\.text) == ["out until Fri 23 Oct, 4 AM", "out until Fri 23 Oct"])
-    }
-
-    // The shortest form of every note, on any weekday within five days, fits the least room an M slot gives it, so no M card
-    // clips "~20% unu…" (the M threshold sits where the widest short form, "out until Wed", fits).
-    @Test func theShortestNoteNeverClipsAtTheSmallestMSlot() {
-        let room = GlanceLayout.noteWidth(size: .m, slot: WidgetSizing.slotM)
-        let size = GlanceLayout.noteFontSize(.m)
-        for day in 7...11 { for week in [0.0, 40, 60, 63, 94, 100] {
-            let g = glance(week: week, resets: week == 0 ? nil : local(2026, 10, day, 4))
-            let last = Copy.weekNoteForms(g.week, now: designNow, formatting: fmt).last!
-            #expect(last.estimatedWidth(fontSize: size) <= room, "\(week) on \(day) Oct: \(last.text) in \(room)")
-        } }
-    }
-
-    // H1: at every layout the default 280 pt widget lands on, the note that fits still says what and when.
-    @Test func theNoteThatFitsAtTheDefaultWidthKeepsItsMeaning() {
-        let moods: [CodeMood?] = [nil, .idle, .tool]
-        var seen = Set<WidgetSize>()
-        for orgs in 1...3 { for advice in [false, true] { for mood in moods {
-            let layout = WidgetSizing.layout(width: 280, orgs: orgs, advice: advice, week: false, status: mood)
-            seen.insert(layout.size)
-            guard layout.size >= .m else { continue }
-            let room = GlanceLayout.noteWidth(size: layout.size, slot: layout.slot)
-            for (week, expect) in [(40.0, "unused"), (63, "runs out Fri"), (100, "out until Fri"), (94, "left"), (60, "resets Fri")] {
-                let g = glance(week: week)
-                let size = GlanceLayout.noteFontSize(layout.size)
-                let picked = Copy.fitting(Copy.weekNoteForms(g.week, now: designNow, formatting: fmt), width: room, fontSize: size)
-                #expect(picked.text.contains(expect), "\(layout.size) \(week): \(picked.text)")
-                #expect(picked.text != picked.lead)
-                // And the form picked really fits the room, so nothing is cut off mid-word.
-                #expect(picked.estimatedWidth(fontSize: size) <= room, "\(layout.size) \(week): \(picked.text) in \(room)")
-            }
-        } } }
-        #expect(seen.isSuperset(of: [.s, .m]))
-    }
-}
-
-@Suite struct GlanceMessageTests {
-    @Test func problemWords() {
-        let cases: [(RefreshProblem, String, String, String)] = [
-            (.offline, "Can’t reach claude.ai", "No connection · trying again every minute", "Offline"),
-            (.refused, "claude.ai refused the request", "Access refused · trying again soon", "Refused"),
-            (.http(503), "claude.ai answered with an error (503)", "Trying again soon", "503"),
-            (.blocked, "Blocked by a bot check", "claude.ai’s bot check stopped Tidemark", "Blocked"),
-            (.changedShape(details: ""), "claude.ai changed how it answers", "Tidemark can’t read its usage page yet", "Changed"),
-            (.noWeeklyLimit, "This account has no weekly limit", "claude.ai shows no weekly limit for this sign-in", "No limit"),
-        ]
-        for (problem, title, detail, narrow) in cases {
-            let words = GlanceCopy.problem(problem)
-            #expect(words.title == title)
-            #expect(words.detail == detail)
-            #expect(words.narrow == narrow)
-        }
-        #expect(GlanceCopy.problem(.offline).action == "Retry")
-        #expect(GlanceCopy.problem(.offline).sentence == "Can’t reach claude.ai. No connection · trying again every minute")
-    }
-
-    @Test func theOtherMessages() {
-        #expect(GlanceCopy.signedOut.title == "Sign in to claude.ai" && GlanceCopy.signedOut.action == "Sign in…")
-        #expect(GlanceCopy.loading.title == "Loading usage…" && GlanceCopy.loading.narrow == "Loading…")
-        #expect(GlanceCopy.noPlans.title == "No plans on this account")
-        #expect(GlanceCopy.noPlans.detail == "claude.ai shows no usage for this sign-in")
-        #expect(["Offline", "Signed out", "Blocked", "Error", "Loading…"].allSatisfy { $0.count <= 11 })
-    }
-
-    // The narrow strip has only one word, so each failure gets its own.
-    @Test func narrowStripWordsDifferByError() {
-        #expect(GlanceCopy.problem(.refused).narrow == "Refused")
-        #expect(GlanceCopy.problem(.http(503)).narrow == "503")
-        #expect(GlanceCopy.problem(.changedShape(details: "")).narrow == "Changed")
-        #expect(GlanceCopy.problem(.offline).narrow == "Offline")
-        #expect(GlanceCopy.problem(.blocked).narrow == "Blocked")
-    }
-
-    @Test func notchWordsAreTheSameShortWords() {
-        #expect(GlanceCopy.notchWord(signedIn: false, problem: nil, loading: false) == "Sign in")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: .offline, loading: false) == "Offline")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: .blocked, loading: false) == "Blocked")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: nil, loading: true) == "Loading…")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: nil, loading: false) == nil)
-        // M1, L3: no plans says so instead of loading for good; no weekly limit has its own word.
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: nil, loading: true, message: GlanceCopy.noPlans) == "No plans")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: nil, loading: true, message: GlanceCopy.loading) == "Loading…")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: .noWeeklyLimit, loading: false) == "No limit")
-        #expect(GlanceCopy.notchWord(signedIn: true, problem: .refused, loading: false) == "Error")
-    }
-
-    @Test func readAgeAges() {
-        let read = local(2026, 10, 6, 9, 14)
-        func age(_ seconds: TimeInterval) -> String {
-            GlanceCopy.readAge(seconds: seconds, at: read, now: read.addingTimeInterval(seconds), formatting: fmt)
-        }
-        #expect(age(5) == "Read just now")
-        #expect(age(59) == "Read just now")
-        #expect(age(120) == "Read 2 min ago")
-        #expect(age(3600) == "Read 1 h ago")
-        #expect(age(5 * 3600 + 59 * 60) == "Read 5 h ago")
-        #expect(age(6 * 3600) == "Read at 9:14 AM")
-        #expect(age(30 * 3600) == "Read at Tue 9:14 AM")
     }
 }

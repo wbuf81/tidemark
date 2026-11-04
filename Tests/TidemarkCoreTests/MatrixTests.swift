@@ -121,8 +121,8 @@ import Testing
                             where !WidgetLayout.isVertical(spot: spot, choice: .automatic) {
                                 for wanted in [104.0, 186, 276, 376, 520, 840] {
                                     for fit in [true, false] {
-                                        let minimum = WidgetSizing.widthRange(orgs: orgs, advice: false).lowerBound
-                                        let logical = WidgetSizing.clampWidth(wanted, orgs: orgs, advice: false)
+                                        let minimum = WidgetSizing.widthRange(orgs: orgs).lowerBound
+                                        let logical = WidgetSizing.clampWidth(wanted, orgs: orgs)
                                         let width = WidgetSizing.fittedWidth(wanted: logical * k, minimum: minimum * k, spot: spot,
                                                                              fitBesideDock: fit, screen: screen, visible: visible,
                                                                              dockWidth: dockWidth)

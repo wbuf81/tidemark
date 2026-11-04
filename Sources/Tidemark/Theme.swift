@@ -6,10 +6,6 @@ enum Theme {
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight).monospacedDigit()
     }
-
-    /// Window corners and borders: rounded and 1 pt.
-    static let cornerRadius: CGFloat = 12
-    static let borderWidth: CGFloat = 1
 }
 
 /// Follow the Mac's appearance, or pin light or dark.

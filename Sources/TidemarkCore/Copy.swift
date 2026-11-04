@@ -39,10 +39,6 @@ public enum Copy {
 
         /// The whole note on one line.
         public var text: String { lead.isEmpty ? rest : "\(lead) \(rest)" }
-
-        /// About how wide the note is at `fontSize`, in points: a width to plan with and to test the fallbacks
-        /// against (the widget itself lets the layout measure the real text).
-        public func estimatedWidth(fontSize: Double = 11) -> Double { Double(text.count) * fontSize * 0.55 }
     }
 
     /// What the plan's week says about itself (S1.5, B19). With `asOf` (an old reading) it says so:
@@ -88,12 +84,6 @@ public enum Copy {
             }
         }
         return forms
-    }
-
-    /// The longest form of the note that fits `width` points; the shortest when none does (it truncates at
-    /// its end, so its words stay first).
-    public static func fitting(_ forms: [WeekNote], width: Double, fontSize: Double = 11) -> WeekNote {
-        forms.first { $0.estimatedWidth(fontSize: fontSize) <= width } ?? forms[forms.count - 1]
     }
 
     /// One plan in the widget as a sentence, for VoiceOver and the tooltip: "Personal: week 58 percent

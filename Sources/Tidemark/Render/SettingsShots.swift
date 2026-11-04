@@ -78,7 +78,7 @@ enum SettingsShots: ShotProvider {
             shot(.widget, "widget", "Show as Widget: position, layout, width (no tick marks), Big number, Water shows, text size, Dock fitting, and one Bubbles while Claude Code works switch") {
                 hub($0, model: on())
             },
-            shot(.widget, "week-off", "Plan limits off, Show the week switched off: the only widget Settings row that is about the week band, and the bar leaves the band out") {
+            shot(.widget, "week-off", "Plan limits off, Show the week switched off: the only widget Settings row that is about the week, and the widget leaves the week card out") {
                 hub($0, model: { let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; m.settings.showWeekBand = false; return m }())
             },
             shot(.widget, "notch", "Show as Notch: Shape, Place, Width, Opens to Medium or Large, Status rim, Big number, Water shows, text size, and the Bubbles while Claude Code works switch") {

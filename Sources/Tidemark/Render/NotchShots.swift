@@ -5,7 +5,7 @@ import TidemarkCore
 /// The notch, at rest and open.
 enum NotchShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The notch", "One fake screen corner with a menu bar, the notch (always black) in the window `NotchPlacement` gives it, at rest or open (as when the pointer rests on it). The advice glow, live a Core Animation layer, is drawn still.")
+        ("The notch", "One fake screen corner with a menu bar, the notch (always black) in the window `NotchPlacement` gives it, at rest or open (as when the pointer rests on it). At rest: a tiny glass of water per plan (at the Water shows level) and its big number's %. Open: the bar's water cards on black (the dark face in both themes), 10 points of padding, 8 between cards.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -16,28 +16,32 @@ enum NotchShots: ShotProvider {
             return stage.mock([busy, .harbor], mood: .tool)
         }
         let states: [(String, String, Bool, RenderMake)] = [
-            ("rest", "At rest, two plans: the status glyph, then each plan's ring, shape and week % (214 points)", false, two),
-            ("open", "Open (the pointer resting on it): the status and the widget's cards", true, two),
-            ("rest-advice", "At rest with switch advice: the arrow and the amber glow", false, { stage.mock([.personalBusy, .harbor], mood: .tool) }),
-            ("open-advice", "Open with switch advice: the band beside the plans", true,
+            ("rest", "At rest, two plans: each plan's tiny glass of water (the week) and its 5-hour % (214 points)", false, two),
+            ("open", "Open (the pointer resting on it): the widget's water cards on black", true, two),
+            ("rest-advice", "At rest with switch advice: no advice drawn any more, the same as the normal rest", false, { stage.mock([.personalBusy, .harbor], mood: .tool) }),
+            ("open-advice", "Open with switch advice: no band any more, the same cards as the normal open", true,
              { stage.mock([.personalBusy, .harbor], mood: .tool) }),
-            ("rest-advice-red", "At rest with advice while Claude Code's 5-hour window is full: the glow and arrow turn red", false, fullSession),
-            ("rest-narrow", "At rest, narrowed to 150 points: rings and shapes only", false,
+            ("rest-advice-red", "At rest with advice while Claude Code's 5-hour window is full: no glow or arrow any more, the same as the normal rest (Personal's 5-hour 100%)", false, fullSession),
+            ("rest-narrow", "At rest, narrowed to 150 points: the same glass and % per plan", false,
              { let m = two(); m.settings.notchWidth = 150; return m }),
-            ("rest-bars", "At rest, widened to 260 points: the 5-hour hairline too, one width for every plan", false,
+            ("rest-bars", "At rest, widened to 260 points: the same glass and % per plan, more room round them", false,
              { let m = two(); m.settings.notchWidth = 260; return m }),
-            ("rest-widest", "At rest, widest (373 points): each plan's 5-hour %, the urgent plan's in its ink", false,
+            ("rest-widest", "At rest, widest (the 373 asked for is held to the two-plan maximum of 268 points)", false,
              { let m = two(); m.settings.notchWidth = 373; return m }),
             ("open-m", "Open, with Opens to set to M", true, { let m = two(); m.settings.notchOpensTo = .m; return m }),
+            ("rest-limits-off", "At rest with plan limits off: Claude Code's status glyph alone", false,
+             { let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; return m }),
+            ("open-limits-off", "Open with plan limits off: Claude Code's status card and the week card on black", true,
+             { let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; return m }),
             ("rest-rim", "At rest with the status rim on, in the most urgent colour", false,
              { let m = two(); m.settings.notchRim = true; return m }),
-            ("rest-three-plans", "At rest, three plans", false, { stage.mock([.personal, .harbor, .lighthouse], mood: .tool) }),
-            ("open-three-plans", "Open, three plans", true, { stage.mock([.personal, .harbor, .lighthouse], mood: .tool) }),
-            ("rest-out", "At rest, one plan out, Claude Code needs you", false, { stage.mock([.personal, .harborOut], mood: .permission) }),
-            ("rest-unread-plan", "At rest, Harbor Labs couldn't be read: its hollow grey shape, no number", false, {
+            ("rest-three-plans", "At rest, three plans: three glasses", false, { stage.mock([.personal, .harbor, .lighthouse], mood: .tool) }),
+            ("open-three-plans", "Open, three plans: three water cards", true, { stage.mock([.personal, .harbor, .lighthouse], mood: .tool) }),
+            ("rest-out", "At rest, one plan out: its glass is full and its number reads Out", false, { stage.mock([.personal, .harborOut], mood: .permission) }),
+            ("rest-unread-plan", "At rest, Harbor Labs couldn't be read: its hollow grey shape, no glass or number", false, {
                 stage.mock([.personal, .harbor], mood: .idle, failing: [DemoData.harbor: .refused])
             }),
-            ("rest-stale", "At rest, every reading old: hollow shapes, dimmed numbers", false,
+            ("rest-stale", "At rest, every reading old: dim glasses and dim numbers", false,
              { stage.mock([.personal, .harbor], mood: .idle, readAge: 50 * 60) }),
             ("rest-signed-out", "At rest, signed out: \"Sign in\" in white with a shape", false, { let m = stage.signedOut(); m.settings.planLimits = true; return m }),
             ("open-signed-out", "Open, signed out", true, { let m = stage.signedOut(); m.settings.planLimits = true; return m }),

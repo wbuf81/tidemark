@@ -13,23 +13,12 @@ import Testing
                     history: [], now: designNow).session
     }
 
-    @Test func theBarIsFiveHourCellsAndTheFillRunsAcrossThem() {
-        let s = session(50, resets: local(2026, 10, 6, 14, 20))
-        #expect(s.cells == 5)
-        for (i, want) in [1.0, 1, 0.5, 0, 0].enumerated() {
-            #expect(near(s.cellFill(i), want, 1e-9), "cell \(i)")
-        }
-        #expect((0..<5).allSatisfy { session(100, resets: local(2026, 10, 6, 14, 20)).cellFill($0) == 1 })
-        #expect(session(0, resets: nil).cellFill(0) == 0)
-    }
-
-    @Test func theWeekIsSevenDayCells() {
+    /// The 5 hours count five cells and the week seven (the card paints red ink for the 5 hours alone).
+    @Test func theFiveHoursAreFiveCellsAndTheWeekSeven() {
+        #expect(session(50, resets: local(2026, 10, 6, 14, 20)).cells == 5)
         let week = Glance.make(reading(week: 50, weekResetsAt: friday, session: 0, sessionResetsAt: nil),
                                history: [], now: designNow).week
         #expect(week.cells == 7)
-        #expect(week.cellFill(2) == 1)
-        #expect(near(week.cellFill(3), 0.5, 1e-9))
-        #expect(week.cellFill(4) == 0)
     }
 
     @Test func noOpenWindowIsNotStartedAtZero() {
@@ -152,18 +141,6 @@ import Testing
 }
 
 @Suite struct GlanceUrgencyTests {
-    @Test func mostUrgentPrefersAHotFiveHourWindow() {
-        let hot = Glance.make(reading(week: 40, weekResetsAt: local(2026, 10, 9, 4), session: 84,
-                                      sessionResetsAt: local(2026, 10, 6, 14, 20)), history: [], now: designNow)
-        #expect(hot.mostUrgent.kind == .session)
-        let calm = Glance.make(reading(week: 40, weekResetsAt: local(2026, 10, 9, 4), session: 18,
-                                       sessionResetsAt: local(2026, 10, 6, 14, 20)), history: [], now: designNow)
-        #expect(calm.mostUrgent.kind == .week)
-        let weekHot = Glance.make(reading(week: 70, weekResetsAt: local(2026, 10, 9, 4), session: 84,
-                                          sessionResetsAt: local(2026, 10, 6, 14, 20)), history: [], now: designNow)
-        #expect(weekHot.mostUrgent.kind == .week)
-    }
-
     @Test func tonesOrderByUrgency() {
         #expect(GlanceTone.none < .green)
         #expect(GlanceTone.green < .amber)

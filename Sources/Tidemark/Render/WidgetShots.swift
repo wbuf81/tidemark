@@ -5,7 +5,7 @@ import TidemarkCore
 /// The widget and the vertical strip, in every state.
 enum WidgetShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. Claude Code's status stays at the start only when plan limits are off. `strip-*` is the widget as a strip on a side edge, 64 points (XS slots) or 112 (narrow slots stacked); ")
+        ("The widget and the strip", "The horizontal widget beside the Dock, on the theme's desktop gradient, 560 points wide unless the state says otherwise (`widget-*`): each plan its own water card with clear desktop between cards (name, the 5-hour used % big, the week's % and its reset small on the right, \"5h ↺\" and the 5-hour reset under; the water fills the whole card behind the words, its level the week's, and the words the water covers turn white; the right-click menu's Big number and Water shows swap the limits: `big-week`, `water-five`); the bar shows no verdicts, Claude Code chip, switch band, week band, sky or moon, so the shots that used to show those (`advice*`, `week-band-*`, `claude-on-hidden-plan`, `two-plans-no-week`, `*-week-off`) now look like `two-plans` and say so. Claude Code working on a plan shows as bubbles in its water (still positions in renders). Image renders draw one still, settled frame. With plan limits off the widget is two cards: Claude Code's status, and the week (its hours big, the busiest project and its hours, each day as a small column of water). `strip-*` is the widget as a strip on a side edge: the same water cards stacked with 8 points between, 112 points wide (the full card, the week's reset the day alone) or 64 (the compact card: shape and first letter, the big %, then the other limit); with plan limits off the same two cards stacked.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -44,7 +44,7 @@ enum WidgetShots: ShotProvider {
         var shots = unread(stage).map { widget($0.0, $0.1, $0.2) }
         let (personal, harbor, lighthouse) = (DemoData.personal, DemoData.harbor, DemoData.lighthouse)
         shots += [
-            widget("limits-off", "Plan limits off: Claude Code's status and the week, nothing else", width: 280) {
+            widget("limits-off", "Plan limits off: two cards, Claude Code's status and the week (hours big, busiest project, a column of water per day, today's crest brighter, days to come a faint dash)", width: 280) {
                 let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; return m
             },
             widget("one-plan", "One plan, Personal, as one water card (week 58%, 5-hour 34%), bubbles in the water: Claude Code is using it", width: 320) {
@@ -115,10 +115,9 @@ enum WidgetShots: ShotProvider {
         _ = (personal, harbor, lighthouse)
         for (name, width) in [("xs", 116), ("s", 200), ("m", 290), ("l", 400), ("xl", 560)] as [(String, CGFloat)] {
             let model = { stage.mock([.personal, .harbor], mood: .thinking) }
-            let layout = WidgetSizing.layout(width: Double(width), orgs: 2, advice: false, week: false, status: .thinking)
             let card = WaterLayout.cardWidth(total: Double(width), count: 2)
             let form = WaterLayout.isCompact(cardWidth: card) ? ", the compact form" : ""
-            shots.append(widget("size-\(name)", "Two water cards in \(Int(width)) points: each \(Int(card)) points wide\(form) (the old size name \(String(describing: layout.size).uppercased()) no longer matters)", width: width, model))
+            shots.append(widget("size-\(name)", "Two water cards in \(Int(width)) points: each \(Int(card)) points wide\(form)", width: width, model))
         }
         // The widget at the heights real Docks give it: 16 pt is an auto-hiding Dock at its smallest, 64 and 72 pt
         // are Large icons. Height and scale are DockFit's own, so the slots are checked against what they get.
@@ -150,21 +149,21 @@ enum WidgetShots: ShotProvider {
             }
         }
         var shots = [
-            strip("narrow", "Two plans, narrow: Claude Code's status, then a shape, initial and two gauges each", width: 64) {
+            strip("narrow", "Two plans, narrow (64 points): two compact water cards, shape and first letter, the 5-hour % big, then \"7d 58%\"", width: 64) {
                 stage.mock([.personal, .harbor], mood: .thinking)
             },
-            strip("wide", "Two plans, wide: names, both percentages with bars, the one note that says which limit it means", width: 112) {
+            strip("wide", "Two plans, wide (112 points): two full water cards, the week's reset the day alone (\"↺ Fri\")", width: 112) {
                 stage.mock([.personal, .harbor], mood: .thinking)
             },
-            strip("advice-narrow", "Switch advice atop the narrow strip: the arrow", width: 64) { stage.mock([.personalBusy, .harbor], mood: .tool) },
-            strip("advice-wide", "Switch advice atop the wide strip: the arrow and the plan to move to", width: 112) {
+            strip("advice-narrow", "Switch advice: no band on the strip any more, so this looks like the narrow strip", width: 64) { stage.mock([.personalBusy, .harbor], mood: .tool) },
+            strip("advice-wide", "Switch advice: no band on the strip any more, so this looks like the wide strip", width: 112) {
                 stage.mock([.personalBusy, .harbor], mood: .tool)
             },
-            strip("three-plans", "Three plans, wide", width: 112) { stage.mock([.personal, .harbor, .lighthouse], mood: .tool) },
-            strip("stale", "Every reading old: hollow shapes, dimmed numbers", width: 112) {
+            strip("three-plans", "Three plans, wide: three full cards stacked", width: 112) { stage.mock([.personal, .harbor, .lighthouse], mood: .tool) },
+            strip("stale", "Every reading old: hollow shapes, dimmed numbers, faint water", width: 112) {
                 stage.mock([.personal, .harbor], mood: .idle, readAge: 50 * 60)
             },
-            strip("limits-off", "Plan limits off: the status and the week", width: 112) {
+            strip("limits-off", "Plan limits off: the status card and the week card stacked", width: 112) {
                 let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; return m
             },
         ]

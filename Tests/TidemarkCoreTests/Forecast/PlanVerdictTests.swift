@@ -30,7 +30,6 @@ import Foundation
         let v = Self.verdict(r, f, PlanStates.state(r, f))
         #expect(v.state == .fine)
         #expect(v.line == "New week · 98% left")
-        #expect(v.short == ["New week", "98% left"])
         #expect(v.untilEmpty == nil)
         #expect(v.locked == nil)
     }
@@ -40,7 +39,6 @@ import Foundation
         let v = Self.verdict(r, f, PlanStates.state(r, f))
         #expect(v.state == .fine)
         #expect(v.line == "~20% left at reset")
-        #expect(v.short == ["~20%", "spare"])
         #expect(v.untilEmpty == nil)
         #expect(v.locked == nil)
     }
@@ -49,7 +47,6 @@ import Foundation
         let (r, f) = Self.halfWeek(50)
         let v = Self.verdict(r, f, .fine)
         #expect(v.line == "On pace to use it all")
-        #expect(v.short == ["On", "pace"])
     }
 
     @Test func runsOutEarlySaysWhenAndHowLongItIsLocked() throws {
@@ -57,7 +54,6 @@ import Foundation
         #expect(try #require(f).runsOutEarlyByHours != nil)
         let v = Self.verdict(r, f, .runsOutEarly)
         #expect(v.line == "Runs out Thu 9:36 PM")
-        #expect(v.short == ["Empty", "Thu 9:36 PM"])
         #expect(v.untilEmpty == "34 h until empty, if the pace holds")
         #expect(v.locked == "Locked 59 h, back Sun 9 AM")
     }
@@ -83,7 +79,6 @@ import Foundation
         let v = Self.verdict(r, f, PlanStates.state(r, f))
         #expect(v.state == .runsOutEarly)
         #expect(v.line == "5 hours nearly used")
-        #expect(v.short == ["5h", "nearly used"])
         #expect(v.untilEmpty == nil)
         #expect(v.locked == nil)
     }
@@ -92,25 +87,21 @@ import Foundation
         let tonight = reading(week: 100, weekResetsAt: local(2026, 10, 7, 21), at: Self.now)
         let a = Self.verdict(tonight, nil, .out)
         #expect(a.line == "Out until 9 PM")
-        #expect(a.short == ["Out", "9 PM"])
         let sunday = reading(week: 100, weekResetsAt: Self.reset, at: Self.now)
         let b = Self.verdict(sunday, nil, .out)
         #expect(b.line == "Out until Sun 9 AM")
-        #expect(b.short == ["Out", "Sun 9 AM"])
     }
 
     @Test func outForFiveHoursOnly() {
         let r = reading(week: 40, weekResetsAt: Self.reset, session: 100, sessionResetsAt: local(2026, 10, 7, 14, 5), at: Self.now)
         let v = Self.verdict(r, nil, .out)
         #expect(v.line == "5 hours out until 2:05 PM")
-        #expect(v.short == ["5h out", "2:05 PM"])
     }
 
     @Test func noOpenWeekIsNotStarted() {
         let r = reading(week: 0, weekResetsAt: nil, at: Self.now)
         let v = Self.verdict(r, nil, .fine)
         #expect(v.line == "Not started")
-        #expect(v.short == ["Not", "started"])
         #expect(v.untilEmpty == nil)
         #expect(v.locked == nil)
     }
@@ -121,7 +112,6 @@ import Foundation
         let v = Self.verdict(r, nil, PlanStates.state(r, nil))
         #expect(v.state == .out)
         #expect(v.line == "Nearly out · 8% left")
-        #expect(v.short == ["Nearly out", "8% left"])
     }
 
     @Test func nearlyOutFollowsTheOwnersRedLine() {
@@ -147,7 +137,6 @@ import Foundation
         let v = Self.verdict(nearly, nil, PlanStates.state(nearly, nil))
         #expect(v.state == .out)
         #expect(v.line == "5 hours nearly used")
-        #expect(v.short == ["5h", "nearly used"])
     }
 
     @Test func aFullFiveHoursBeatsANearlyOutWeek() {

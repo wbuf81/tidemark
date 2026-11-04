@@ -140,7 +140,7 @@ struct WidgetTab: View {
 
     private var widthRange: ClosedRange<Double> {
         model.vertical ? WidgetSizing.stripMin...WidgetSizing.stripMax
-            : WidgetSizing.widthRange(orgs: model.orgs.count, advice: model.advice != nil)
+            : WidgetSizing.widthRange(orgs: model.orgs.count)
     }
 
     private var notchRange: ClosedRange<Double> { NotchSizing.restRange(orgs: model.orgs.count) }

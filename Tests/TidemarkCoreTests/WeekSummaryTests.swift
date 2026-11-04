@@ -110,32 +110,3 @@ import Testing
                 + "Last week: 64h 08m. The calendar hasn’t been rebuilt.")
     }
 }
-
-/// The week band on the widget: only where each org keeps an L slot.
-@Suite struct WeekBandTests {
-    @Test func needsRoomForLargeOrgs() {
-        // Two orgs: 2 × 165 + 96 = 426 pt before the week fits.
-        #expect(WidgetSizing.layout(width: 425, orgs: 2, advice: false, week: true).weekWidth == 0)
-        let fits = WidgetSizing.layout(width: 426, orgs: 2, advice: false, week: true)
-        #expect(fits.weekWidth == WidgetSizing.weekBand)
-        #expect(fits.slot == 165 && fits.size == .l)
-        #expect(fits.width == 426)
-    }
-
-    @Test func noWeekNoBand() {
-        #expect(WidgetSizing.layout(width: 560, orgs: 2, advice: false, week: false)
-                == WidgetSizing.layout(width: 560, orgs: 2, advice: false))
-    }
-
-    @Test func sharesTheBarWithAdvice() {
-        let layout = WidgetSizing.layout(width: 560, orgs: 2, advice: true, week: true)
-        #expect(layout.band == .wide && layout.weekWidth == WidgetSizing.weekBand)
-        #expect(layout.slot == (560 - 70 - 96) / 2.0)
-        #expect(WidgetSizing.layout(width: 480, orgs: 2, advice: true, week: true).weekWidth == 0)
-    }
-
-    @Test func oneOrgAtTheDefaultWidth() {
-        let layout = WidgetSizing.layout(width: 280, orgs: 1, advice: false, week: true)
-        #expect(layout.weekWidth == WidgetSizing.weekBand && layout.size == .l)
-    }
-}
