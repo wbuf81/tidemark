@@ -204,7 +204,18 @@ extension Notification.Name {
 /// screens sleep or the session is switched away (the same `WaveGate` the menu bar batteries answer to).
 @MainActor final class MotionGate: ObservableObject {
     @Published private(set) var runs = true
-    var gate = WaveGate() { didSet { runs = gate.windowVisible && gate.screensAwake && gate.sessionActive } }
+    var gate = WaveGate() { didSet { update() } }
+    /// Each reader's own view of the window. SwiftUI can build a new reader before it removes the old one (the bar
+    /// switching from "Loading usage…" to the cards); the old one leaving must not hide the window from the new one.
+    private var readers = WindowReaders()
+
+    func see(_ reader: Int, visible: Bool) { readers.set(reader, visible: visible); update() }
+    func forget(_ reader: Int) { readers.remove(reader); update() }
+
+    private func update() {
+        let new = readers.anyVisible && gate.screensAwake && gate.sessionActive
+        if new != runs { runs = new }
+    }
 }
 
 struct MotionGateReader: NSViewRepresentable {
@@ -223,14 +234,22 @@ struct MotionGateReader: NSViewRepresentable {
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+        private var reader: Int { ObjectIdentifier(self).hashValue }
+
         private func refresh() {
-            gate.gate.windowVisible = window.map { $0.isVisible && $0.occlusionState.contains(.visible) } ?? false
+            gate.see(reader, visible: window.map { $0.isVisible && $0.occlusionState.contains(.visible) } ?? false)
         }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             shutDown()
             guard let window else { return }
+            // The window may be ordered in just after the view joins it: look again shortly after.
+            for delay in [0.1, 1.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    MainActor.assumeIsolated { if let self, self.window != nil { self.refresh() } }
+                }
+            }
             let center = NotificationCenter.default
             let recheck: (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
             for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification,
@@ -252,7 +271,7 @@ struct MotionGateReader: NSViewRepresentable {
         }
 
         func shutDown() {
-            gate.gate.windowVisible = false
+            gate.forget(reader)   // only this reader's view goes; another reader may still see the window
             for token in centre { NotificationCenter.default.removeObserver(token) }
             for token in workspace { NSWorkspace.shared.notificationCenter.removeObserver(token) }
             centre = []; workspace = []

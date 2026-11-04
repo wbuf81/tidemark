@@ -24,3 +24,17 @@ public struct WaveGate: Equatable, Sendable {
         windowVisible && screensAwake && sessionActive && !reduceMotion && !stillPicture && !isOld
     }
 }
+
+/// What each view that watches a window last saw: whether that window is on screen and not covered. The window counts
+/// as visible while any of them sees it, so a reader that leaves (a view rebuilt by SwiftUI) can't hide it from the rest.
+public struct WindowReaders: Equatable, Sendable {
+    private var seen: [Int: Bool] = [:]
+
+    public init() {}
+
+    public var anyVisible: Bool { seen.values.contains(true) }
+
+    public mutating func set(_ reader: Int, visible: Bool) { seen[reader] = visible }
+
+    public mutating func remove(_ reader: Int) { seen[reader] = nil }
+}
