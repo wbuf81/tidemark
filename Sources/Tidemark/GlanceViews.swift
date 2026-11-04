@@ -69,15 +69,18 @@ struct MessageCard: View {
     let message: GlanceMessage
     let k: CGFloat
     var actions: AppActions
+    /// Room kept above and below, in points at text size 1: 12 in the widget's fixed-height bar; none where the
+    /// card's own container sizes to it (the notch, the strip).
+    var inset: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        // Inset 12 pt top and bottom: when the title takes two lines, the second line under it goes, so the button stays whole.
+        // With an inset: when the title takes two lines, the second line under it goes, so the button stays whole.
         ViewThatFits(in: .vertical) {
             stack(detail: true)
             stack(detail: false)
         }
-        .padding(.horizontal, 14 * k).padding(.vertical, 12 * k)
+        .padding(.horizontal, 14 * k).padding(.vertical, inset * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -176,7 +179,7 @@ struct GlanceRow: View {
                     .overlay(alignment: .trailing) { TideDivider() }
             }
             if let message = model.widgetMessage {
-                MessageCard(message: message, k: k, actions: actions)
+                MessageCard(message: message, k: k, actions: actions, inset: anchor == .notch ? 0 : 12)
             } else {
                 ForEach(Array(model.orgs.enumerated()), id: \.element.id) { index, org in
                     TideSlotView(model: model, org: org, form: TideSlotLayout.form(for: layout.size), slot: CGFloat(layout.slot), k: k,
