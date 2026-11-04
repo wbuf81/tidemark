@@ -118,7 +118,8 @@ private struct NotchRestContent: View {
         return HStack(spacing: 5 * k) {
             if let glance {
                 let five = Double(Int((glance.session.used ?? 0).rounded())), week = Double(Int((glance.week.used ?? 0).rounded()))
-                NotchTankView(level: WaterLayout.waterLevel(shows: model.settings.waterShows, five: five, week: week), old: old, k: k)
+                NotchTankView(level: WaterLayout.waterLevel(shows: model.settings.waterShows, five: five, week: week), old: old, k: k,
+                              working: model.settings.bubblesWhileWorking && model.waterData(for: org).working)
                 Text(NotchTank.text(big: model.settings.bigNumber, five: five, week: week))
                     .font(.system(size: 11.5 * k, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(old ? Palette.notchDim : Palette.notchBright).fixedSize()
@@ -134,20 +135,35 @@ private struct NotchRestContent: View {
 }
 
 /// A tiny glass: 11 by 15, a 1 pt white rim at 40%, water clipped inside it at `level` % with a 0.9 pt light crest, in
-/// the bar's water gradient. An old reading's glass is dim.
+/// the bar's water gradient. An old reading's glass is dim. While Claude Code works on the plan its surface bobs
+/// up and down (a 15 fps timer that exists only while working; Reduce Motion and image renders keep it still).
 struct NotchTankView: View {
     let level: Double
     let old: Bool
     let k: CGFloat
+    var working = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.renderStyle) private var renderStyle
 
     var body: some View {
+        if working, !reduceMotion, renderStyle == .live, !old {
+            TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+                glass(bob: WaterMotion.notchBob(time: context.date.timeIntervalSinceReferenceDate))
+            }
+        } else {
+            glass(bob: 0)
+        }
+    }
+
+    private func glass(bob: Double) -> some View {
         let w = CGFloat(NotchTank.width), h = CGFloat(NotchTank.height)
         let p = WaterPalette.dark
-        Canvas { ctx, size in
+        return Canvas { ctx, size in
             var c = ctx
             c.scaleBy(x: size.width / w, y: size.height / h)
             if old { c.opacity = 0.45 }
-            let y = CGFloat(NotchTank.surface(used: level))
+            let y = CGFloat(NotchTank.surface(used: level) + bob)
             var water = c
             water.clip(to: Path(roundedRect: CGRect(x: 1, y: 1, width: w - 2, height: h - 2), cornerRadius: 2.5))
             if level > 0 {

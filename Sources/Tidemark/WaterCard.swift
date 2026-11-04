@@ -322,8 +322,10 @@ enum WaterDrawing {
     private static func surface(_ s: WaterSpec) -> CGFloat {
         CGFloat(WaterLayout.surface(height: Double(s.height), used: s.level))
     }
-    private static func frontAmplitude(_ s: WaterSpec) -> CGFloat { CGFloat(2.3 * s.sloshMultiplier) }
-    private static func frontStart(_ s: WaterSpec) -> CGFloat { -56 - CGFloat(fraction(s.clock / 7)) * 56 }
+    /// The waves' height also swings with the chop while Claude Code works (1 when the water is still).
+    private static func chop(_ s: WaterSpec) -> Double { WaterMotion.amplitudeFactor(clock: s.clock, rate: s.intensity) }
+    private static func frontAmplitude(_ s: WaterSpec) -> CGFloat { CGFloat(2.3 * s.sloshMultiplier * chop(s)) }
+    private static func frontStart(_ s: WaterSpec) -> CGFloat { -56 - CGFloat(fraction(WaterMotion.frontPhase(clock: s.clock))) * 56 }
 
     /// The front wave's region in the spec's own points: below the line (the water) or above it (the air). The
     /// canvas and the text masks both come from here, so the split follows the drawn wave exactly.
@@ -356,9 +358,9 @@ enum WaterDrawing {
         let end = w + 80
         // Both waves swell together; whatever rises above the card's top edge is clipped by its shape.
         let frontAmp = frontAmplitude(s)
-        let back = (amp: CGFloat(2.0 * s.sloshMultiplier), lift: CGFloat(3.4))
+        let back = (amp: CGFloat(2.0 * s.sloshMultiplier * chop(s)), lift: CGFloat(3.4))
         let fx0 = frontStart(s)
-        let bx0 = -72 + CGFloat(fraction(s.clock / 12)) * 72
+        let bx0 = -72 + CGFloat(fraction(WaterMotion.backPhase(clock: s.clock))) * 72
         let backLine = wavePath(from: bx0, y: ys - back.lift, to: end, period: 72, amp: back.amp)
         ctx.fill(closed(backLine, from: bx0, deep: deep), with: .color(p.back.opacity(p.backOpacity)))
         let frontLine = wavePath(from: fx0, y: ys, to: end, period: 56, amp: frontAmp)

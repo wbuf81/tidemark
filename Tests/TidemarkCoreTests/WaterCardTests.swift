@@ -190,4 +190,57 @@ import Testing
         #expect(WaterMotion.rate(startRate: 1, active: false, elapsed: e) == 0)
         #expect(abs(WaterMotion.rate(startRate: 0, active: true, elapsed: e / 2) - 0.5) < 1e-9)
     }
+
+    // MARK: Choppy water while Claude Code works
+
+    @Test func theChopSwingsBetweenTheLowAndHighMultiplierEveryCycle() {
+        let c = WaterMotion.chopCycle
+        #expect(abs(WaterMotion.chop(clock: 0) - 0.9) < 1e-9)
+        #expect(abs(WaterMotion.chop(clock: c / 2) - 2.4) < 1e-9)
+        #expect(abs(WaterMotion.chop(clock: c) - 0.9) < 1e-9)
+        #expect(abs(WaterMotion.chop(clock: 5 * c + c / 2) - 2.4) < 1e-9)
+        let samples = stride(from: 0.0, through: 2 * c, by: 0.01).map { WaterMotion.chop(clock: $0) }
+        #expect(samples.min()! >= 0.9 - 1e-9)
+        #expect(samples.max()! <= 2.4 + 1e-9)
+        // Ease in and out: the swing is slow at each end and fastest in the middle.
+        let nearEnd = WaterMotion.chop(clock: 0.05) - WaterMotion.chop(clock: 0)
+        let middle = WaterMotion.chop(clock: c / 4 + 0.025) - WaterMotion.chop(clock: c / 4 - 0.025)
+        #expect(nearEnd < middle / 4)
+    }
+
+    @Test func theChopTimingsAreTheBriefs() {
+        #expect(WaterMotion.chopCycle == 2.2)
+        #expect(WaterMotion.chopLow == 0.9 && WaterMotion.chopHigh == 2.4)
+        #expect(WaterMotion.workingFrontPeriod == 2.2)
+        #expect(WaterMotion.workingBackPeriod == 3.4)
+    }
+
+    @Test func theAmplitudeBlendsFromRestToTheChopWithTheDriftRate() {
+        // Still water (rate 0) is exactly today's: no change to the amplitude, whatever the clock says.
+        for clock in [0.0, 0.3, 1.1, 7.7] { #expect(WaterMotion.amplitudeFactor(clock: clock, rate: 0) == 1) }
+        // Full rate is the chop itself.
+        #expect(abs(WaterMotion.amplitudeFactor(clock: 1.1, rate: 1) - 2.4) < 1e-9)
+        #expect(abs(WaterMotion.amplitudeFactor(clock: 0, rate: 1) - 0.9) < 1e-9)
+        // Half way through the ease it is half way between.
+        #expect(abs(WaterMotion.amplitudeFactor(clock: 1.1, rate: 0.5) - 1.7) < 1e-9)
+    }
+
+    @Test func theWavesDriftOnePeriodPerWorkingPeriodAtFullSpeed() {
+        // The drift clock runs one second per second at full speed.
+        #expect(abs(WaterMotion.frontPhase(clock: 2.2) - 1) < 1e-9)
+        #expect(abs(WaterMotion.backPhase(clock: 3.4) - 1) < 1e-9)
+        #expect(WaterMotion.frontPhase(clock: 0) == 0 && WaterMotion.backPhase(clock: 0) == 0)
+        // And the glide is continuous: a held clock holds the phase.
+        let held = WaterMotion.driftClock(base: 0, startRate: 1, active: false, elapsed: 9)
+        #expect(WaterMotion.frontPhase(clock: held) == WaterMotion.frontPhase(clock: held))
+        #expect(abs(WaterMotion.frontPhase(clock: held) - held / 2.2) < 1e-9)
+    }
+
+    @Test func theNotchGlassBobsOnePointOnTheSameCycle() {
+        #expect(WaterMotion.notchBob(time: 0) == 0)
+        #expect(abs(WaterMotion.notchBob(time: WaterMotion.chopCycle / 4) - WaterMotion.notchBobRange) < 1e-9)
+        #expect(abs(WaterMotion.notchBob(time: 3 * WaterMotion.chopCycle / 4) + WaterMotion.notchBobRange) < 1e-9)
+        #expect(abs(WaterMotion.notchBob(time: WaterMotion.chopCycle)) < 1e-9)
+        #expect(WaterMotion.notchBobRange == 1.0)
+    }
 }

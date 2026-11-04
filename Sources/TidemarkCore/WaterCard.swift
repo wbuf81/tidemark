@@ -143,8 +143,19 @@ public enum WaterMotion {
     public static let burstSpread = 0.3
     /// Drift, ray breathing and bubbles ease in or out over this long when Claude Code starts or stops on the plan.
     public static let easeDuration = 0.5
+    /// Choppy water while Claude Code works: both waves' height swings between `chopLow` and `chopHigh` times its
+    /// resting height and back, easing at each end, once per `chopCycle` (1.1 s each way). The front wave drifts one
+    /// period per `workingFrontPeriod`, the back one per `workingBackPeriod`. The notch's tiny glass bobs by
+    /// `notchBobRange` pt either way on the same cycle.
+    public static let chopLow = 0.9
+    public static let chopHigh = 2.4
+    public static let chopCycle = 2.2
+    public static let workingFrontPeriod = 2.2
+    public static let workingBackPeriod = 3.4
+    public static let notchBobRange = 1.0
     /// How long a one-off motion keeps the clock running: the longest of the above, with a little over.
     public static let eventDuration = 2.3
+
 
     /// A new reading moves the water only when the whole percent changed (or there was no earlier reading).
     public static func changed(from old: Double?, to new: Double) -> Bool {
@@ -189,5 +200,30 @@ public enum WaterMotion {
         }
         let t = min(s, d)
         return base + i0 * t - t * t / (2 * e)
+    }
+
+    /// The waves' height multiplier `clock` seconds into the drift while Claude Code works: `chopLow` at 0, up to
+    /// `chopHigh` half a cycle later, back again; ease-in-out (a cosine) so it lingers at each end.
+    public static func chop(clock: Double) -> Double {
+        let u = clock / chopCycle
+        let phase = u - u.rounded(.down)
+        let swing = 0.5 - 0.5 * cos(2 * Double.pi * phase)
+        return chopLow + (chopHigh - chopLow) * swing
+    }
+
+    /// The chop as the waves use it: 1 (today's height) while the drift is still, the full `chop` at full `rate`,
+    /// gliding between while the drift eases in or out.
+    public static func amplitudeFactor(clock: Double, rate: Double) -> Double {
+        1 + (chop(clock: clock) - 1) * min(max(rate, 0), 1)
+    }
+
+    /// How far round its period each wave has drifted (periods; the fraction is the offset) at drift `clock`.
+    /// The clock runs at `rate`, so starting and stopping glide without a jump.
+    public static func frontPhase(clock: Double) -> Double { clock / workingFrontPeriod }
+    public static func backPhase(clock: Double) -> Double { clock / workingBackPeriod }
+
+    /// How far the notch glass's surface sits from its level `time` seconds into working (negative is up).
+    public static func notchBob(time: Double) -> Double {
+        notchBobRange * sin(2 * Double.pi * time / chopCycle)
     }
 }
