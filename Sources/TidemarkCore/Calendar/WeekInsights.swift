@@ -38,16 +38,6 @@ public enum WeekInsights {
 
     // MARK: Skies
 
-    /// The sky an hour of the day (0...23) falls under: dawn 5 to 8, day 8 to 17, sunset 17 to 20, night 20 to 5.
-    public static func band(hour: Int) -> SkyBand {
-        switch hour {
-        case 5..<8: .dawn
-        case 8..<17: .day
-        case 17..<20: .sunset
-        default: .night
-        }
-    }
-
     /// Seconds under each sky from the union of every item's spans (parallel sessions once), split at local 5, 8, 17 and 20 h,
     /// and which days each sky was worked under. A stretch counts for the day of the item it belongs to.
     public static func skySplit(_ items: [WeekItem], calendar: Calendar) -> SkySplit {
@@ -63,7 +53,7 @@ public enum WeekInsights {
             while t < span.end {
                 let hour = calendar.dateInterval(of: .hour, for: t)
                 let next = min(hour?.end ?? t.addingTimeInterval(3600), span.end)
-                let band = band(hour: calendar.component(.hour, from: t))
+                let band = SkyTime.band(at: t, calendar: calendar)
                 seconds[band, default: 0] += next.timeIntervalSince(t)
                 days[band, default: []].insert(day)
                 t = next > t ? next : span.end
