@@ -30,11 +30,12 @@ enum WindowShots: ShotProvider {
         }
         return [
             Shot(screen: "window", state: "usage", about: "The real window on Usage, two plans (cut at 1180 × 760)", byLook: false) { dark in
-                Offscreen.image(of: MainWindowController.frame(model: stage.demo(s[0]), actions: .none, section: .usage), dark: dark)
+                Offscreen.image(of: MainWindowController.frame(model: stage.demo(s[0]), actions: .none, section: .usage,
+                                                               skyBand: dark ? .night : .day), dark: dark)
             },
             Shot(screen: "window", state: "week-frame", about: "The real window on Week, this week so far (cut at 1180 × 760)", byLook: false) { dark in
                 Offscreen.image(of: MainWindowController.frame(model: stage.demo(s[0]), actions: .none, section: .week,
-                                                               calendar: demo, now: { stage.now }), dark: dark)
+                                                               calendar: demo, now: { stage.now }, skyBand: dark ? .night : .day), dark: dark)
             },
             scene("week-this-week", "Week, this week so far: brief, tiles, project bar, days and the grid"),
             Shot(screen: "window", state: "week-sources-not-chosen", about: "Week before the user has chosen what Tidemark reads: the line and its button", byLook: false) { dark in
@@ -77,6 +78,7 @@ enum WindowShots: ShotProvider {
 
 /// The Week section with its sidebar, at 1180 points and its whole height.
 struct WeekScene: View {
+    @Environment(\.colorScheme) private var scheme
     @StateObject private var state = MainState()
     @StateObject private var calendar: CalendarViewModel
     @StateObject private var copy = CopyState()
@@ -99,6 +101,8 @@ struct WeekScene: View {
             .onAppear { state.section = .week }
             .frame(width: width)
             .background(Palette.tile)
+            // The light picture is the day sky and the dark one the night sky (the sky off needs the setting off).
+            .environment(\.renderSkyBand, scheme == .dark ? .night : .day)
     }
 }
 
