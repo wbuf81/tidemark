@@ -51,6 +51,9 @@ import Testing
         #expect(few.bigSeconds == 8 * 3600)
         #expect(few.bigLabel == "in these 8 weeks")
         #expect(few.averageSentence == "Not enough full weeks yet for a usual week.")
+        #expect(few.biggestWeek == nil)
+        let first = Self.insights(Self.model([("a", [0, 0, 0, 0, 0, 0, 5, 3]), ("b", [0, 0, 0, 0, 0, 0, 2, 1])]))
+        #expect(first.word(for: first.model.rows[1]) == nil)   // everything is new: nothing to be new against
         #expect(few.rising == nil)
         #expect(few.steady == nil)
     }
@@ -256,5 +259,12 @@ import Testing
         #expect(t.overWords == "over 8 weeks")
         let harbor = try #require(t.model.rows.last)
         #expect(t.detailSentence(harbor) == "About 3h in a usual week; its biggest week was 5 Oct (3h).")
+    }
+
+    @Test func theTableWords() {
+        #expect(TrendInsights.tableTitle(.project, weeks: 8) == "Projects · 8 weeks")
+        #expect(TrendInsights.tableTitle(.tag, weeks: 13) == "Tags · this quarter")
+        #expect(TrendInsights.tableFooter(.project) == "Click a project for its own tide and the weeks that made it.")
+        #expect(TrendInsights.tableFooter(.tag) == "Click a tag for its own tide and the weeks that made it.")
     }
 }

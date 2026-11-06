@@ -70,10 +70,10 @@ public struct TrendInsights: Sendable {
         return ("This week is at ", HoursText.short(partial), " by \(day)" + (partial >= usual ? ", already past it." : "."))
     }
 
-    /// The index of the biggest full week (the first when tied); nil with no full week that had time.
+    /// The index of the biggest full week (the first when tied); nil with fewer than two full weeks that had time.
     public var biggestWeek: Int? {
         let t = fullTotals
-        guard let top = t.max(), top > 0 else { return nil }
+        guard t.filter({ $0 > 0 }).count >= 2, let top = t.max(), top > 0 else { return nil }
         return t.firstIndex(of: top)
     }
 
@@ -273,7 +273,7 @@ public struct TrendInsights: Sendable {
     public func word(for row: TrendRow) -> RowWord? {
         if row == model.rows.first { return .mainTide }
         let n = model.weeks.count
-        if n >= 4, let first = row.seconds.firstIndex(where: { $0 > 0 }), first >= n / 2 {
+        if n >= 4, let first = row.seconds.firstIndex(where: { $0 > 0 }), first >= n / 2, model.totals.prefix(first).reduce(0, +) > 0 {
             return .new(since: Self.format(model.weeks[first], "d MMM", calendar))
         }
         if isRising(row) { return .rising }
@@ -375,6 +375,16 @@ public struct TrendInsights: Sendable {
         return text + "."
     }
 
+    /// "Projects · 8 weeks", "Tags · this quarter".
+    public static func tableTitle(_ grouping: TrendGrouping, weeks: Int) -> String {
+        (grouping == .project ? "Projects" : "Tags") + " · " + (weeks > 8 ? "this quarter" : "\(weeks) weeks")
+    }
+
+    /// "Click a project for its own tide and the weeks that made it."
+    public static func tableFooter(_ grouping: TrendGrouping) -> String {
+        "Click a \(grouping == .project ? "project" : "tag") for its own tide and the weeks that made it."
+    }
+
     /// "over 8 weeks".
     public var overWords: String { "over \(periodWords)" }
 
@@ -403,7 +413,7 @@ public struct TrendInsights: Sendable {
         ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][n]
     }
 
-    static func format(_ date: Date, _ pattern: String, _ calendar: Calendar) -> String {
+    public static func format(_ date: Date, _ pattern: String, _ calendar: Calendar) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.calendar = calendar
