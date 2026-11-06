@@ -13,6 +13,8 @@ struct WeekComputer {
     /// names.json couldn't be read: every title and commit subject is hidden and saved report text is left out.
     let namesUnreadable: Bool
     static let namesUnreadableID = "names-unreadable"
+    /// Week totals already worked out for the usual week (this computer's own; a changed store makes a new computer).
+    let totals = TotalsCache()
 
     /// A session after the user's moves, with everything that is shown about it worked out once.
     struct Entry {

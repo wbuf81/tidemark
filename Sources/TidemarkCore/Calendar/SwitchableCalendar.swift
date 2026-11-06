@@ -5,6 +5,7 @@ import Foundation
 public final class SwitchableCalendar: CalendarStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var _target: CalendarStoring
+    private var switches = 0
 
     public init(_ target: CalendarStoring) {
         _target = target
@@ -12,7 +13,7 @@ public final class SwitchableCalendar: CalendarStoring, @unchecked Sendable {
 
     public var target: CalendarStoring {
         get { lock.withLock { _target } }
-        set { lock.withLock { _target = newValue } }
+        set { lock.withLock { _target = newValue; switches += 1 } }
     }
 
     public func week(containing day: Date, weekStart: WeekStart, now: Date) -> WeekModel {
@@ -41,4 +42,12 @@ public final class SwitchableCalendar: CalendarStoring, @unchecked Sendable {
     public func deleteAll() throws { try target.deleteAll() }
     public func lastCoworkLogEntry(in folder: URL) -> Date? { target.lastCoworkLogEntry(in: folder) }
     public var problems: [CalendarProblem] { target.problems }
+    /// Moves with the target's own and whenever the target is switched.
+    public var revision: Int {
+        let (current, count) = lock.withLock { (_target, switches) }
+        return count &* 1_000_003 &+ current.revision
+    }
+    public func usualWeek(before day: Date, count: Int, weekStart: WeekStart, now: Date) -> UsualWeek? {
+        target.usualWeek(before: day, count: count, weekStart: weekStart, now: now)
+    }
 }

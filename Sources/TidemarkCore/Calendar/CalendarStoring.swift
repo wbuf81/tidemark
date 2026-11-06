@@ -28,9 +28,21 @@ public protocol CalendarStoring: AnyObject, Sendable {
     /// When Cowork last logged a task to `folder`, for "Logging works · last task 10:42 AM".
     func lastCoworkLogEntry(in folder: URL) -> Date?
     var problems: [CalendarProblem] { get }
+    /// A number that changes whenever what the queries answer from may have changed (a refresh, an import, a name edit, a saved
+    /// report, Delete all, a switch of calendar). A pane that kept its last answer asks again only when this has moved.
+    var revision: Int { get }
+    /// The usual week before the one holding `day`: see `usualWeek(before:weekStart:now:)`.
+    func usualWeek(before day: Date, count: Int, weekStart: WeekStart, now: Date) -> UsualWeek?
 }
 
 extension CalendarStoring {
+    public var revision: Int { 0 }
+    public func usualWeek(before day: Date, count: Int, weekStart: WeekStart, now: Date) -> UsualWeek? {
+        slowUsualWeek(before: day, count: count, weekStart: weekStart, now: now)
+    }
+    public func usualWeek(before day: Date, weekStart: WeekStart, now: Date) -> UsualWeek? {
+        usualWeek(before: day, count: 7, weekStart: weekStart, now: now)
+    }
     public func importLegacy(from folder: URL, sources: SourceSwitches) throws -> ImportResult { try importLegacy(from: folder) }
 }
 

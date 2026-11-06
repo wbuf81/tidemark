@@ -15,6 +15,14 @@ import Testing
         return times.sorted()[times.count / 2]
     }
 
+    /// What one evaluation of the Trends body reads from the insights (every hover move did this too).
+    static func touch(_ i: TrendInsights) {
+        _ = i.averageSentence; _ = i.partialSentence; _ = i.bigSeconds; _ = i.layers; _ = i.stackTops; _ = i.gridHours
+        _ = i.insights; _ = i.workSentence; _ = i.chartSummary; _ = i.stripSummary; _ = i.usualPill()
+        for index in 0..<i.model.weeks.count { _ = i.weekLabel(index) }
+        for row in i.model.rows { _ = i.word(for: row); _ = i.sharePercent(row); _ = i.detailSentence(row) }
+    }
+
     @Test func table() {
         let now = SyntheticUser.now
         let sessions = SyntheticUser.sessions()
@@ -41,9 +49,9 @@ import Testing
             _ = MonthFacts.make(month: month, now: now, calendar: newYork) { store.usualWeek(before: $0, weekStart: .monday, now: now) }
         }))
         let trends8 = c.trends(endingWith: now, count: 8, grouping: .project, weekStart: .monday, now: now)
-        rows.append(("TrendInsights(8)", ms { _ = TrendInsights(model: trends8, now: now, calendar: newYork) }))
+        rows.append(("TrendInsights(8), one body", ms { Self.touch(TrendInsights(model: trends8, now: now, calendar: newYork)) }))
         let trends13 = c.trends(endingWith: now, count: 13, grouping: .project, weekStart: .monday, now: now)
-        rows.append(("TrendInsights(13)", ms { _ = TrendInsights(model: trends13, now: now, calendar: newYork) }))
+        rows.append(("TrendInsights(13), one body", ms { Self.touch(TrendInsights(model: trends13, now: now, calendar: newYork)) }))
 
         // What one sidebar click did before round 25: reloadAll (week, month, month pane + facts, trends, names pane) on the main thread.
         rows.append(("sidebar click, before (reloadAll)", ms {

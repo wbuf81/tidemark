@@ -33,7 +33,11 @@ public final class CalendarStore: CalendarStoring, @unchecked Sendable {
     private var refreshProblems: [CalendarProblem] = []
     private var retentionDays = 30
     private var running: Task<RefreshSummary, Never>?
-    private var computerCache: WeekComputer?
+    private var computerCache: WeekComputer? {
+        // Every place that throws the computer away did so because what it answers from changed.
+        didSet { if computerCache == nil { revisionCounter += 1 } }
+    }
+    private var revisionCounter = 0
     /// What the last saved refresh was told to read (kept in format.json): a source switched on since is read in full.
     private var lastSwitches = SourceSwitches()
     /// Bumped by Delete all: a refresh that started before it drops its result.
@@ -165,6 +169,15 @@ public final class CalendarStore: CalendarStoring, @unchecked Sendable {
             computerCache = made
             return made
         }
+    }
+
+    public var revision: Int { locked { revisionCounter } }
+
+    /// Tests: how many week totals the current computer has worked out for `usualWeek`.
+    var weekTotalsComputed: Int { computer().totals.computed }
+
+    public func usualWeek(before day: Date, count: Int, weekStart: WeekStart, now: Date) -> UsualWeek? {
+        computer().usualWeek(before: day, count: count, weekStart: weekStart)
     }
 
     /// Callers hold the lock.
