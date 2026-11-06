@@ -92,6 +92,27 @@ public enum NamesCopy {
 
     // MARK: The table
 
+    /// A project's colour number by its hours in the last 26 weeks: the biggest is 0 … the sixth 5, every other 6.
+    /// `projectRows` are the Projects tab's rows; ties keep their order.
+    public static func projectRanks(_ projectRows: [NameRow]) -> [String: Int] {
+        let ordered = projectRows.enumerated().sorted { a, b in
+            a.element.seconds != b.element.seconds ? a.element.seconds > b.element.seconds : a.offset < b.offset
+        }
+        var out: [String: Int] = [:]
+        for (rank, item) in ordered.enumerated() where out[item.element.key] == nil { out[item.element.key] = min(rank, 6) }
+        return out
+    }
+
+    /// The colour number of a row: a project by its own rank, a session or folder by the project it sits in (6 when unknown).
+    public static func colourIndex(_ row: NameRow, ranks: [String: Int]) -> Int {
+        ranks[row.kind == .projects ? row.key : row.currentProject] ?? 6
+    }
+
+    /// The column heads: without "Hide titles" where the tab has no such switch.
+    public static func heads(_ kind: NameKind) -> [String] {
+        kind == .projects ? columnHeads : columnHeads.filter { $0 != "Hide titles" }
+    }
+
     /// How full a row's water bar is, to scale of the longest row (0 to 1).
     public static func barFraction(_ seconds: TimeInterval, longest: TimeInterval) -> Double {
         guard longest > 0, seconds > 0 else { return 0 }

@@ -66,16 +66,6 @@ private struct NamesView: View {
 
     // MARK: Below the band
 
-    /// One colour per project the rows are in, in the order they first show.
-    private var colours: [String: Int] {
-        var out: [String: Int] = [:]
-        for row in rows {
-            let project = row.kind == .projects ? row.key : row.currentProject
-            if out[project] == nil { out[project] = min(out.count, 6) }
-        }
-        return out
-    }
-
     /// Most hours first, as the mockup draws them (a stable sort: ties keep the model's order).
     private var rows: [NameRow] {
         model.rows.enumerated().sorted { a, b in
@@ -85,16 +75,15 @@ private struct NamesView: View {
 
     private var below: some View {
         let longest = model.rows.map(\.seconds).max() ?? 0
-        let colours = colours
         return SkyCard(below: true) {
             if model.kind == .sessions { ruleBar.padding(.bottom, 10) }
             if let message = model.ruleError {
                 Text(message).font(Theme.font(12.5)).foregroundStyle(Palette.redInk).padding(.bottom, 8)
             }
-            NamesHeads()
+            NamesHeads(kind: model.kind)
             ForEach(rows) { row in
                 NameRowView(model: model, row: row, longest: longest,
-                            colour: Palette.c[colours[row.kind == .projects ? row.key : row.currentProject] ?? 6])
+                            colour: Palette.c[NamesCopy.colourIndex(row, ranks: model.projectRanks)])
                 if let message = model.errors[row.id] {
                     Text(message).font(Theme.font(12.5)).foregroundStyle(Palette.redInk)
                         .padding(.bottom, 8).accessibilityLabel(message)
@@ -252,10 +241,15 @@ private struct TagChip: View {
 private struct NamesColumns: Layout {
     static let project: CGFloat = 120, hide: CGFloat = 92, hours: CGFloat = 150, gap: CGFloat = 12
     static let minimum: CGFloat = 640
+    /// Without the Hide titles column its width goes to the project picker.
+    var showsHide = true
 
     private func widths(_ total: CGFloat) -> [CGFloat] {
-        let flexible = max(total - Self.project - Self.hide - Self.hours - 4 * Self.gap, 0)
-        return [flexible * 1.4 / 2.6, flexible * 1.2 / 2.6, Self.project, Self.hide, Self.hours]
+        let project = showsHide ? Self.project : Self.project + Self.hide + Self.gap
+        let columns = showsHide ? 4 : 3
+        let flexible = max(total - project - (showsHide ? Self.hide : 0) - Self.hours - CGFloat(columns) * Self.gap, 0)
+        let first = [flexible * 1.4 / 2.6, flexible * 1.2 / 2.6, project]
+        return showsHide ? first + [Self.hide, Self.hours] : first + [Self.hours]
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -276,13 +270,14 @@ private struct NamesColumns: Layout {
 }
 
 private struct NamesHeads: View {
+    let kind: NameKind
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
         // Under the minimum width the heads go: each row says what its fields are.
         ViewThatFits(in: .horizontal) {
-            NamesColumns {
-                ForEach(NamesCopy.columnHeads, id: \.self) { Text($0) }
+            NamesColumns(showsHide: kind == .projects) {
+                ForEach(NamesCopy.heads(kind), id: \.self) { Text($0) }
             }
             .font(Theme.font(12, .bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(palette.faint)
             .frame(minWidth: NamesColumns.minimum)
@@ -302,11 +297,11 @@ private struct NameRowView: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            NamesColumns {
+            NamesColumns(showsHide: row.kind == .projects) {
                 nameColumn
                 tags
                 project
-                hide
+                if row.kind == .projects { hide }
                 hours
             }
             .frame(minWidth: NamesColumns.minimum)
@@ -319,7 +314,7 @@ private struct NameRowView: View {
                 tags
                 HStack(spacing: 12) {
                     project.frame(width: 150)
-                    hide
+                    if row.kind == .projects { hide }
                     Spacer(minLength: 0)
                 }
             }
@@ -335,6 +330,7 @@ private struct NameRowView: View {
                 CommitField(text: shown, placeholder: row.key, label: PanesCopy.label(.name, for: row)) {
                     model.setName($0 == row.key ? "" : $0, row: row)
                 }
+                .help(shown.isEmpty ? row.key : shown)
                 if let line = PanesCopy.subline(row, book: model.book) {
                     Text(line).font(Theme.font(12)).foregroundStyle(palette.faint).fixedSize(horizontal: false, vertical: true)
                 }
@@ -352,12 +348,8 @@ private struct NameRowView: View {
         ProjectField(row: row, known: model.knownProjects) { model.setProject($0, row: row) }
     }
 
-    @ViewBuilder private var hide: some View {
-        if row.kind == .projects {
-            SkySwitch(isOn: row.entry.hideTitles == true, label: PanesCopy.label(.hideTitles, for: row)) { model.setHideTitles($0, row: row) }
-        } else {
-            Color.clear.frame(width: 1, height: 1)
-        }
+    private var hide: some View {
+        SkySwitch(isOn: row.entry.hideTitles == true, label: PanesCopy.label(.hideTitles, for: row)) { model.setHideTitles($0, row: row) }
     }
 
     private var hours: some View {
@@ -525,6 +517,7 @@ private struct ProjectField: View {
         .padding(.horizontal, 9).padding(.vertical, 5)
         .background(RoundedRectangle(cornerRadius: 8).fill(palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.cardLine, lineWidth: 1))
+        .help(row.entry.project ?? (row.kind == .projects ? "itself" : row.currentProject))
     }
 }
 

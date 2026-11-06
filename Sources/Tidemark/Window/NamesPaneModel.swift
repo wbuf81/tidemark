@@ -16,6 +16,8 @@ final class NamesPaneModel: ObservableObject {
     @Published private(set) var book: NameBook
     /// Every project the calendar knows, for the project field's menu. Worked out once per load.
     @Published private(set) var knownProjects: [String] = []
+    /// Project → colour number by hours in the last 26 weeks, the same on every tab.
+    @Published private(set) var projectRanks: [String: Int] = [:]
     /// Row id → "Couldn’t save: <reason>".
     @Published private(set) var errors: [String: String] = [:]
     /// Why the last "+ Rule" couldn’t be saved, shown under the rule bar.
@@ -32,6 +34,7 @@ final class NamesPaneModel: ObservableObject {
         book = store.names
         rows = store.nameRows(.sessions, now: now())
         knownProjects = computeKnownProjects()
+        projectRanks = NamesCopy.projectRanks(store.nameRows(.projects, now: now()))
         sinks = [
             self.undo.restored.sink { [weak self] in self?.errors = [:]; self?.reload() },
             self.undo.failed.sink { [weak self] in self?.errors["names"] = $0 },
@@ -42,6 +45,7 @@ final class NamesPaneModel: ObservableObject {
         book = store.names
         rows = store.nameRows(kind, now: now())
         knownProjects = computeKnownProjects()
+        projectRanks = NamesCopy.projectRanks(store.nameRows(.projects, now: now()))
     }
 
     private func computeKnownProjects() -> [String] {

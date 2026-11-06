@@ -64,4 +64,35 @@ import Testing
         #expect(NamesCopy.renameBody(.projects).hasPrefix("Folders and session titles become the names you use."))
         #expect(NamesCopy.renameBody(.folders).contains("Cowork folder"))
     }
+
+    @Test func projectsAreColouredByTheirRankInHours() {
+        var rows = [row("small", seconds: 10), row("big", seconds: 500), row("mid", seconds: 100)]
+        for i in 0..<5 { rows.append(row("p\(i)", seconds: Double(5 - i))) }
+        let ranks = NamesCopy.projectRanks(rows)
+        #expect(ranks["big"] == 0)
+        #expect(ranks["mid"] == 1)
+        #expect(ranks["small"] == 2)
+        #expect(ranks["p0"] == 3)
+        #expect(ranks["p2"] == 5)
+        #expect(ranks["p3"] == 6)
+        #expect(ranks["p4"] == 6)
+    }
+
+    @Test func sessionsAndFoldersTakeTheirProjectsColour() {
+        let ranks = NamesCopy.projectRanks([row("a", seconds: 5), row("tide-tables", seconds: 50)])
+        #expect(NamesCopy.colourIndex(row("tide-tables"), ranks: ranks) == 0)
+        var session = row("Fix it", kind: .sessions)
+        session.currentProject = "tide-tables"
+        #expect(NamesCopy.colourIndex(session, ranks: ranks) == 0)
+        session.currentProject = "a"
+        #expect(NamesCopy.colourIndex(session, ranks: ranks) == 1)
+        session.currentProject = "unknown"
+        #expect(NamesCopy.colourIndex(session, ranks: ranks) == 6)
+    }
+
+    @Test func headsDropHideTitlesOffTheProjectsTab() {
+        #expect(NamesCopy.heads(.projects).count == 5)
+        #expect(NamesCopy.heads(.sessions) == ["Name", "Tags", "In project", "Hours · 26 weeks"])
+        #expect(NamesCopy.heads(.folders).contains("Hide titles") == false)
+    }
 }
