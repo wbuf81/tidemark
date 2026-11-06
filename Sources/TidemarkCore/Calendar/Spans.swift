@@ -31,4 +31,21 @@ enum Spans {
             return nil
         }
     }
+
+    /// Seconds in each of the 24 clock hours (index 0 is midnight to 1 AM) on `calendar`'s clock, overlaps counted once. A span
+    /// crossing hours is split at each; a clock hour the clocks repeat takes both of its real hours.
+    static func byClockHour(_ spans: [DateInterval], calendar: Calendar) -> [TimeInterval] {
+        var hours = [TimeInterval](repeating: 0, count: 24)
+        for span in merged(spans) where span.duration > 0 {
+            var t = span.start
+            while t < span.end {
+                let hour = calendar.dateInterval(of: .hour, for: t)
+                let next = min(hour?.end ?? t.addingTimeInterval(3600), span.end)
+                let index = calendar.component(.hour, from: t)
+                hours[min(max(index, 0), 23)] += next.timeIntervalSince(t)
+                t = next > t ? next : span.end
+            }
+        }
+        return hours
+    }
 }

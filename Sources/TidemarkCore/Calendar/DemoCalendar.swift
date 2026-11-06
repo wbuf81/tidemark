@@ -442,12 +442,14 @@ private final class DemoStore: CalendarStoring, @unchecked Sendable {
             grouping == .project ? m.projects.map { ($0.name, $0.seconds) } : m.tags.map { ($0.tag, $0.seconds) }
         }
         for m in models { for (n, _) in values(m) where !names.contains(n) { names.append(n) } }
-        let rows = names.map { n -> TrendRow in
+        let rows = TrendRow.ranked(names.map { n -> TrendRow in
             let secs = models.map { m in values(m).first { $0.0 == n }?.1 ?? 0 }
             return TrendRow(name: n, seconds: secs, total: secs.reduce(0, +))
-        }.sorted { $0.total != $1.total ? $0.total > $1.total : $0.name < $1.name }
+        })
         let partial = starts.last.map { $0 <= now && now < addDays(7, to: $0) } ?? false
-        return TrendModel(weeks: starts, rows: rows, lastIsPartial: partial)
+        let spans = models.flatMap { $0.items.flatMap(\.spans) }
+        return TrendModel(weeks: starts, rows: rows, lastIsPartial: partial, totals: models.map(\.total),
+                          byHour: Spans.byClockHour(spans, calendar: cal))
     }
 
     // MARK: Names

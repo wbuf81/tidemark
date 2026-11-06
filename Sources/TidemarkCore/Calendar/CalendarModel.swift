@@ -394,11 +394,24 @@ public struct TrendRow: Equatable, Sendable {
     /// One value per week in TrendModel.weeks.
     public var seconds: [TimeInterval]
     public var total: TimeInterval
+    /// The row's rank in the period by total (0 the most), 0...5, else 6: the project colour the panes draw it in.
+    public var colorIndex: Int
 
-    public init(name: String, seconds: [TimeInterval], total: TimeInterval) {
+    public init(name: String, seconds: [TimeInterval], total: TimeInterval, colorIndex: Int = 6) {
         self.name = name
         self.seconds = seconds
         self.total = total
+        self.colorIndex = colorIndex
+    }
+
+    /// `rows` by total, most first (name breaks a tie), each given its `colorIndex` by that rank.
+    static func ranked(_ rows: [TrendRow]) -> [TrendRow] {
+        let sorted = rows.sorted { $0.total != $1.total ? $0.total > $1.total : $0.name < $1.name }
+        return sorted.enumerated().map { i, row in
+            var r = row
+            r.colorIndex = i < 6 ? i : 6
+            return r
+        }
     }
 }
 
@@ -409,11 +422,18 @@ public struct TrendModel: Equatable, Sendable {
     public var rows: [TrendRow]
     /// The last week is this week, still going.
     public var lastIsPartial: Bool
+    /// Each week's total, one per week, parallel sessions counted once (not the sum of the rows).
+    public var totals: [TimeInterval]
+    /// 24 values: the seconds worked in each clock hour (0 is midnight to 1 AM) over the whole period, parallel sessions
+    /// counted once. A clock hour the clocks repeat counts both times.
+    public var byHour: [TimeInterval]
 
-    public init(weeks: [Date], rows: [TrendRow], lastIsPartial: Bool) {
+    public init(weeks: [Date], rows: [TrendRow], lastIsPartial: Bool, totals: [TimeInterval] = [], byHour: [TimeInterval] = []) {
         self.weeks = weeks
         self.rows = rows
         self.lastIsPartial = lastIsPartial
+        self.totals = totals
+        self.byHour = byHour
     }
 }
 

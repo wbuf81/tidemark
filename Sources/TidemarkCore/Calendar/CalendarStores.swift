@@ -42,7 +42,7 @@ public final class EmptyCalendarStore: CalendarStoring, @unchecked Sendable {
     public func trends(endingWith day: Date, count: Int, grouping: TrendGrouping, weekStart: WeekStart, now: Date) -> TrendModel {
         let last = plainWeekDays(containing: day, weekStart: weekStart)[0]
         let weeks = (0..<max(count, 0)).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -7 * $0, to: last) }
-        return TrendModel(weeks: weeks, rows: [], lastIsPartial: false)
+        return TrendModel(weeks: weeks, rows: [], lastIsPartial: false, totals: weeks.map { _ in 0 }, byHour: Array(repeating: 0, count: 24))
     }
 
     public func nameRows(_ kind: NameKind, now: Date) -> [NameRow] { [] }

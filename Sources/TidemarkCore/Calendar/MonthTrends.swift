@@ -42,18 +42,23 @@ extension WeekComputer {
         let last = WeekDays.midnights(containing: day, weekStart: weekStart, calendar: calendar)[0]
         let starts = (0..<max(count, 0)).reversed().map { calendar.date(byAdding: .day, value: -7 * $0, to: last) ?? last }
         var rows: [String: [TimeInterval]] = [:]
+        var totals: [TimeInterval] = []
+        var spans: [DateInterval] = []
         for (i, start) in starts.enumerated() {
             let days = WeekDays.midnights(containing: start, weekStart: weekStart, calendar: calendar)
-            let c = core(pieces(days: days), from: days[0], to: days[7])
+            let weekPieces = pieces(days: days)
+            let c = core(weekPieces, from: days[0], to: days[7])
+            totals.append(c.total)
+            spans += weekPieces.flatMap(\.spans)
             let parts: [(String, TimeInterval)] = grouping == .project ? c.projects.map { ($0.name, $0.seconds) } : c.tags.map { ($0.tag, $0.seconds) }
             for (name, seconds) in parts {
                 rows[name, default: Array(repeating: 0, count: starts.count)][i] = seconds
             }
         }
-        let list = rows.map { TrendRow(name: $0.key, seconds: $0.value, total: $0.value.reduce(0, +)) }
-            .sorted { $0.total != $1.total ? $0.total > $1.total : $0.name < $1.name }
+        let list = TrendRow.ranked(rows.map { TrendRow(name: $0.key, seconds: $0.value, total: $0.value.reduce(0, +)) })
         let lastDays = WeekDays.midnights(containing: last, weekStart: weekStart, calendar: calendar)
-        return TrendModel(weeks: starts, rows: list, lastIsPartial: now >= lastDays[0] && now < lastDays[7])
+        return TrendModel(weeks: starts, rows: list, lastIsPartial: now >= lastDays[0] && now < lastDays[7], totals: totals,
+                          byHour: Spans.byClockHour(spans, calendar: calendar))
     }
 
     // MARK: Names & tags

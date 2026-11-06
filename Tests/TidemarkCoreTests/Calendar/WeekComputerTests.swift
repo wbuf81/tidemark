@@ -577,5 +577,110 @@ import Testing
         #expect(w.items.first?.title == "Add the legend to the…")
         #expect(!ClaudeCodeReport.summary(w, calendar: newYork).contains("charts and more"))
     }
-}
 
+    // MARK: The usual week, trend totals, colours and hours (round 22)
+
+    private func usual(_ s: CalendarStore, _ day: Date = local(2026, 10, 21), count: Int = 7) -> UsualWeek? {
+        s.usualWeek(before: day, count: count, weekStart: .monday, now: local(2026, 10, 21, 11, 32))
+    }
+
+    @Test func usualWeekIsTheMeanOfTheWeeksThatHadTime() throws {
+        // Weeks of 5 Oct (2 h) and 28 Sep (4 h); the weeks around them are empty, and the shown week and later ones don't count.
+        let s = try store([session("sess-a", tide, [block(local(2026, 10, 6, 9), 120)]),
+                           session("sess-b", tide, [block(local(2026, 9, 29, 9), 240)]),
+                           session("sess-c", tide, [block(local(2026, 10, 20, 9), 600)])])
+        let u = try #require(usual(s))
+        #expect(u.weeks == 2)
+        #expect(u.seconds == 10_800)
+    }
+
+    @Test func usualWeekCountsParallelSessionsOnce() throws {
+        let s = try store([session("sess-a", tide, [block(local(2026, 10, 6, 9), 120)]),
+                           session("sess-b", light, [block(local(2026, 10, 6, 10), 120)]),   // 1 h of overlap: 3 h that week
+                           session("sess-c", tide, [block(local(2026, 9, 29, 9), 60)])])
+        let u = try #require(usual(s))
+        #expect(u.weeks == 2)
+        #expect(u.seconds == 7200)   // (3 h + 1 h) / 2
+    }
+
+    @Test func usualWeekNeedsTwoWeeksWithTime() throws {
+        let one = try store([session("sess-a", tide, [block(local(2026, 10, 6, 9), 120)])])
+        #expect(usual(one) == nil)
+        let none = try store([])
+        #expect(usual(none) == nil)
+    }
+
+    @Test func usualWeekLooksOnlyAtTheCountWeeksBefore() throws {
+        let s = try store([session("sess-a", tide, [block(local(2026, 10, 13, 9), 60)]),    // the week before
+                           session("sess-b", tide, [block(local(2026, 9, 1, 9), 600)]),     // 7 weeks back: outside count 3
+                           session("sess-c", tide, [block(local(2026, 10, 6, 9), 180)])])
+        let u = try #require(usual(s, count: 3))
+        #expect(u.weeks == 2)
+        #expect(u.seconds == 7200)
+    }
+
+    @Test func usualWeekOfTheDemoIsAboutEighteenAndAHalfHours() {
+        let u = DemoCalendar.store().usualWeek(before: DemoCalendar.now, weekStart: .monday, now: DemoCalendar.now)
+        let hours = (u?.seconds ?? 0) / 3600
+        #expect(hours > 18 && hours < 19.5)
+        #expect(u?.weeks == 7)
+    }
+
+    private func trends(_ s: CalendarStore, count: Int = 4, grouping: TrendGrouping = .project, end: Date = local(2026, 10, 21, 11, 32)) -> TrendModel {
+        s.trends(endingWith: end, count: count, grouping: grouping, weekStart: .monday, now: end)
+    }
+
+    @Test func trendTotalsCountParallelSessionsOnce() throws {
+        let s = try store([session("sess-a", tide, [block(local(2026, 10, 20, 9), 120)]),
+                           session("sess-b", light, [block(local(2026, 10, 20, 10), 120)]),   // 1 h overlap
+                           session("sess-c", tide, [block(local(2026, 10, 13, 9), 60)])])
+        let t = trends(s)
+        #expect(t.totals.count == 4)
+        #expect(t.totals[3] == 10_800)
+        #expect(t.totals[2] == 3600)
+        #expect(t.totals[0] == 0 && t.totals[1] == 0)
+        // The rows add up to more than the union where sessions ran side by side.
+        let rowSum: TimeInterval = t.rows.map(\.total).reduce(0, +)
+        #expect(rowSum == 18_000)
+    }
+
+    @Test func trendRowsGetTheirRankAsColourWithGreyAfterSix() throws {
+        var sessions: [CalendarSession] = []
+        for i in 0..<8 {
+            sessions.append(session("sess-\(i)", "/Users/you/code/proj-\(i)", [block(local(2026, 10, 20, 8 + i), Double(10 * (9 - i)))]))
+        }
+        let t = trends(try store(sessions))
+        #expect(t.rows.count == 8)
+        #expect(t.rows.map(\.colorIndex) == [0, 1, 2, 3, 4, 5, 6, 6])
+        #expect(t.rows[0].total > t.rows[1].total)
+        let tags = trends(try store(sessions), grouping: .tag)
+        #expect(tags.rows.allSatisfy { $0.colorIndex >= 0 && $0.colorIndex <= 6 })
+    }
+
+    @Test func trendHoursSplitSpansByClockHourAndCountOverlapsOnce() throws {
+        let s = try store([session("sess-a", tide, [block(local(2026, 10, 20, 9, 30), 105)]),     // 9:30 to 11:15
+                           session("sess-b", light, [block(local(2026, 10, 20, 10), 60)]),        // inside it: no extra time
+                           session("sess-c", tide, [block(local(2026, 10, 14, 23, 30), 60)])])    // across midnight
+        let t = trends(s)
+        #expect(t.byHour.count == 24)
+        #expect(t.byHour[9] == 1800)
+        #expect(t.byHour[10] == 3600)
+        #expect(t.byHour[11] == 900)
+        #expect(t.byHour[23] == 1800)
+        #expect(t.byHour[0] == 1800)
+        let all: TimeInterval = t.byHour.reduce(0, +)
+        #expect(all == 9900)
+    }
+
+    @Test func trendHoursOnTheDayTheClocksGoBack() throws {
+        // 12:30 AM EDT to 3:30 AM EST on 1 Nov 2026 is four real hours; 1 AM happens twice.
+        let s = try store([session("sess-a", tide, [block(local(2026, 11, 1, 0, 30), 240)])])
+        let t = trends(s, end: local(2026, 11, 2, 9))
+        #expect(t.byHour[0] == 1800)
+        #expect(t.byHour[1] == 7200)
+        #expect(t.byHour[2] == 3600)
+        #expect(t.byHour[3] == 1800)
+        let all: TimeInterval = t.byHour.reduce(0, +)
+        #expect(all == 14_400)
+    }
+}
