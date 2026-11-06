@@ -70,7 +70,7 @@ private struct MainContent: View {
             }
             .ignoresSafeArea()
         }
-        .onChange(of: state.section) { _, _ in calendar.reloadAll() }
+        .onChange(of: state.section) { _, section in calendar.reloadIfNeeded(section) }
         .sheet(isPresented: $state.showReport) {
             ReportCard(model: reportModel(), onClose: { state.showReport = false })
                 .frame(width: 560)

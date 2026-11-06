@@ -20,7 +20,7 @@ struct MonthPane: View {
 
     var body: some View {
         MonthView(model: model, onOpenWeek: onOpenWeek)
-            .onAppear { model.reload() }
+            .onAppear { model.reloadIfNeeded() }
     }
 }
 

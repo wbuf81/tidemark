@@ -13,7 +13,7 @@ struct NamesPane: View {
 
     var body: some View {
         NamesView(model: model)
-            .onAppear { model.reload() }
+            .onAppear { model.reloadIfNeeded() }
     }
 }
 

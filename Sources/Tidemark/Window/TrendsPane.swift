@@ -20,7 +20,7 @@ struct TrendsPane: View {
 
     var body: some View {
         TrendsView(model: model, onOpenWeek: onOpenWeek)
-            .onAppear { model.reload() }
+            .onAppear { model.reloadIfNeeded() }
     }
 }
 

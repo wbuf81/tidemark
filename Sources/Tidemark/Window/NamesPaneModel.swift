@@ -11,7 +11,7 @@ final class NamesPaneModel: ObservableObject {
     /// Where every edit is registered for Undo; owned by the window's view model, not by this pane.
     let undo: NameUndo
 
-    @Published var kind = NameKind.sessions { didSet { reload() } }
+    @Published var kind = NameKind.sessions { didSet { if oldValue != kind { reloadIfNeeded() } } }
     @Published private(set) var rows: [NameRow] = []
     @Published private(set) var book: NameBook
     /// Every project the calendar knows, for the project field's menu. Worked out once per load.
@@ -32,28 +32,45 @@ final class NamesPaneModel: ObservableObject {
         self.now = now
         self.undo = undo ?? NameUndo(store: store)
         book = store.names
+        let projectRows = store.nameRows(.projects, now: now())
         rows = store.nameRows(.sessions, now: now())
-        knownProjects = computeKnownProjects()
-        projectRanks = NamesCopy.projectRanks(store.nameRows(.projects, now: now()))
+        knownProjects = computeKnownProjects(projectRows)
+        projectRanks = NamesCopy.projectRanks(projectRows)
+        _ = gate.needsLoad(key())
         sinks = [
             self.undo.restored.sink { [weak self] in self?.errors = [:]; self?.reload() },
             self.undo.failed.sink { [weak self] in self?.errors["names"] = $0 },
         ]
     }
 
+    private var gate = LoadGate()
+
+    private func key() -> String { "\(store.revision)|\(LoadGate.day(now()))|\(kind.rawValue)" }
+
     func reload() {
-        book = store.names
-        rows = store.nameRows(kind, now: now())
-        knownProjects = computeKnownProjects()
-        projectRanks = NamesCopy.projectRanks(store.nameRows(.projects, now: now()))
+        load()
+        _ = gate.needsLoad(key())
     }
 
-    private func computeKnownProjects() -> [String] {
+    /// Loads only when the store's data, the day or the tab is not what the last load used.
+    func reloadIfNeeded() { if gate.needsLoad(key()) { load() } }
+
+    private func load() {
+        let at = now()
+        book = store.names
+        // The project rows are read once: they are the Projects tab, the colour ranks and the project field's menu.
+        let projectRows = store.nameRows(.projects, now: at)
+        rows = kind == .projects ? projectRows : store.nameRows(kind, now: at)
+        knownProjects = computeKnownProjects(projectRows)
+        projectRanks = NamesCopy.projectRanks(projectRows)
+    }
+
+    private func computeKnownProjects(_ projectRows: [NameRow]) -> [String] {
         var names = Set(book.projects.keys)
         for entry in book.sessions.values.compactMap(\.project) { names.insert(entry) }
         for entry in book.folders.values.compactMap(\.project) { names.insert(entry) }
         for entry in book.projects.values.compactMap(\.project) { names.insert(entry) }
-        for name in store.nameRows(.projects, now: now()).map(\.key) { names.insert(name) }
+        for name in projectRows.map(\.key) { names.insert(name) }
         return names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 

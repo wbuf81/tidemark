@@ -52,7 +52,7 @@ final class UsualWeekCache: ObservableObject {
 
     func usual(for week: WeekModel, store: CalendarStoring, weekStart: WeekStart, now: Date) -> UsualWeek? {
         // The week's own total changing says the store changed (a refresh, another demo): read the weeks before it again.
-        let k = [week.start.timeIntervalSinceReferenceDate, week.total]
+        let k = [week.start.timeIntervalSinceReferenceDate, week.total, Double(store.revision)]
         if key == k { return value }
         value = store.usualWeek(before: week.start, weekStart: weekStart, now: now)
         key = k
@@ -109,6 +109,7 @@ struct WeekPane: View {
             WeekBelow(week: week, now: now, calendar: cal, twentyFourHour: twentyFourHour)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .onAppear { calendar.reloadIfNeeded() }
         if scrolls {
             ScrollView { content }
         } else {

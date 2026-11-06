@@ -28,6 +28,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         self.defaults = defaults
         viewModel = CalendarViewModel(store: calendar, settings: model.settings, now: { Date() })
         super.init()
+        viewModel.visibleSection = { [weak self] in
+            MainActor.assumeIsolated { self.flatMap { $0.isVisible ? $0.state.section : nil } }
+        }
         if let saved = defaults.string(forKey: "mainSection").flatMap(MainSection.init(rawValue:)) { state.section = saved }
         sectionSink = state.$section.dropFirst().sink { defaults.set($0.rawValue, forKey: "mainSection") }
         // The window's light or dark follows the sky (dawn and day light, sunset and night dark) on the app's tick, and when
@@ -55,7 +58,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         if !wasVisible { state.plan = nil }
         if let section { state.section = section }
         if let plan { state.plan = plan }
-        if state.section != .usage { viewModel.reloadAll() }
+        viewModel.reloadIfNeeded(state.section)   // only the pane being shown, and only when it is out of date
         if !model.settings.demoMode { model.tick() }   // the sky is the clock's, not the last tick's
         window.appearance = Self.appearance(skyFollows: model.settings.skyFollowsTime, now: model.now)
         window.makeKeyAndOrderFront(nil)

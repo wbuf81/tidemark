@@ -3,6 +3,25 @@ import Foundation
 import SwiftUI
 import TidemarkCore
 
+/// Remembers what a model last loaded from, so it loads again only when that changed: the store's revision, the day (or the
+/// five minutes, for the week) and the model's own parameters.
+struct LoadGate {
+    private var last: String?
+    /// True when `key` is not what was last loaded; remembers it either way.
+    mutating func needsLoad(_ key: String) -> Bool {
+        if last == key { return false }
+        last = key
+        return true
+    }
+    mutating func forget() { last = nil }
+    var key: String? { last }
+
+    /// The calendar day `now` is in, as a number: panes with a "today" in them load again when it turns.
+    static func day(_ now: Date) -> Int { Int(Calendar.current.startOfDay(for: now).timeIntervalSinceReferenceDate / 3600) }
+    /// A five minute stretch of the clock, for the week (a session counts as running for 30 minutes after its last activity).
+    static func minutes(_ now: Date) -> Int { Int(now.timeIntervalSinceReferenceDate / 300) }
+}
+
 /// What the calendar panes share: the week being shown, the month around it, and the name edits
 /// that can be undone. Reads from the store; never writes except through `apply`, `undo` and the
 /// report card's `store.save`.
@@ -14,7 +33,6 @@ final class CalendarViewModel: ObservableObject {
 
     @Published var shownDay: Date { didSet { reload() } }
     @Published private(set) var week: WeekModel
-    @Published private(set) var month: MonthModel
     @Published var grouping = TrendGrouping.project
     /// The store's problems and the week's own, once each.
     @Published private(set) var problems: [CalendarProblem] = []
@@ -27,10 +45,32 @@ final class CalendarViewModel: ObservableObject {
     let nameUndo: NameUndo
     private var sinks: [AnyCancellable] = []
 
-    /// The panes' models live as long as the window too, so every one of them can be reloaded.
-    private(set) lazy var monthPane = MonthPaneModel(store: store, settings: settings, now: now)
-    private(set) lazy var trendsPane = TrendsPaneModel(store: store, settings: settings, now: now)
-    private(set) lazy var namesPane = NamesPaneModel(store: store, now: now, undo: nameUndo)
+    /// The panes' models live as long as the window too. Each is made, and so loads, the first time its pane is shown.
+    private var madeMonth: MonthPaneModel?
+    private var madeTrends: TrendsPaneModel?
+    private var madeNames: NamesPaneModel?
+    var monthPane: MonthPaneModel {
+        if let made = madeMonth { return made }
+        let made = MonthPaneModel(store: store, settings: settings, now: now)
+        madeMonth = made
+        return made
+    }
+    var trendsPane: TrendsPaneModel {
+        if let made = madeTrends { return made }
+        let made = TrendsPaneModel(store: store, settings: settings, now: now)
+        madeTrends = made
+        return made
+    }
+    var namesPane: NamesPaneModel {
+        if let made = madeNames { return made }
+        let made = NamesPaneModel(store: store, now: now, undo: nameUndo)
+        madeNames = made
+        return made
+    }
+
+    /// The section the window is showing, nil while it is closed: the only pane a reload bothers with.
+    var visibleSection: () -> MainSection? = { nil }
+    private var gate = LoadGate()
 
     /// The window's undo manager (Edit → Undo goes there); set once the window exists.
     var undoManager: UndoManager? {
@@ -46,8 +86,8 @@ final class CalendarViewModel: ObservableObject {
         let day = now()
         shownDay = day
         week = store.week(containing: day, weekStart: settings.weekStart, now: day)
-        month = store.month(containing: day, weekStart: settings.weekStart, now: day)
         problems = Self.merged(store.problems, week.problems)
+        _ = gate.needsLoad(weekKey(day))
         sinks = [
             // An undo or redo from the Edit menu changes the store behind everyone's back.
             nameUndo.restored.sink { [weak self] in self?.reloadAll() },
@@ -64,20 +104,53 @@ final class CalendarViewModel: ObservableObject {
     func nextWeek() { guard !isThisWeek else { return }; shownDay = calendar.date(byAdding: .day, value: 7, to: week.start) ?? shownDay }
     func today() { shownDay = now() }
 
+    private func weekKey(_ at: Date) -> String {
+        "\(store.revision)|\(LoadGate.minutes(at))|\(shownDay.timeIntervalSinceReferenceDate)|\(settings.weekStart.rawValue)"
+    }
+
+    /// Loads the shown week from the store.
     func reload() {
         let at = now()
         week = store.week(containing: shownDay, weekStart: settings.weekStart, now: at)
-        month = store.month(containing: shownDay, weekStart: settings.weekStart, now: at)
         problems = Self.merged(store.problems, week.problems)
+        canUndo = nameUndo.canUndo
+        _ = gate.needsLoad(weekKey(at))
+    }
+
+    /// Loads the shown week only when something it is made from has changed since it was loaded.
+    func reloadIfNeeded() {
+        let at = now()
+        if gate.needsLoad(weekKey(at)) {
+            week = store.week(containing: shownDay, weekStart: settings.weekStart, now: at)
+            problems = Self.merged(store.problems, week.problems)
+        }
         canUndo = nameUndo.canUndo
     }
 
-    /// Reloads the week and every pane's data from the store.
+    /// What every section shows besides its own data: the store's problems and whether there is something to undo. Cheap.
+    func refreshChrome() {
+        let fresh = Self.merged(store.problems, gate.key == weekKey(now()) ? week.problems : [])
+        if fresh != problems { problems = fresh }
+        if canUndo != nameUndo.canUndo { canUndo = nameUndo.canUndo }
+    }
+
+    /// Loads what `section` shows, if it is out of date. Usage shows nothing from the calendar.
+    func reloadIfNeeded(_ section: MainSection) {
+        refreshChrome()
+        switch section {
+        case .usage: break
+        case .week: reloadIfNeeded()
+        case .month: monthPane.reloadIfNeeded()
+        case .trends: trendsPane.reloadIfNeeded()
+        case .names: namesPane.reloadIfNeeded()
+        }
+    }
+
+    /// After the store may have changed (a refresh, a demo switch, Delete all, an undo): loads the pane being shown when it is out
+    /// of date; the others notice when they are shown.
     func reloadAll() {
-        reload()
-        monthPane.reload()
-        trendsPane.reload()
-        namesPane.reload()
+        guard let section = visibleSection() else { return }
+        reloadIfNeeded(section)
     }
 
     /// Whether the shown week is the one `now` is in.

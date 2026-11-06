@@ -17,6 +17,9 @@ final class MonthPaneModel: ObservableObject {
     @Published private(set) var facts: MonthFacts
 
     private var calendar: Calendar { .current }
+    private var gate = LoadGate()
+
+    private func key() -> String { "\(store.revision)|\(LoadGate.day(now()))|\(shown.timeIntervalSinceReferenceDate)|\(settings.weekStart.rawValue)" }
 
     init(store: CalendarStoring, settings: Settings, now: @escaping () -> Date) {
         self.store = store
@@ -28,11 +31,23 @@ final class MonthPaneModel: ObservableObject {
         let model = store.month(containing: start, weekStart: settings.weekStart, now: now())
         month = model
         facts = Self.facts(model, store: store, settings: settings, now: now())
+        _ = gate.needsLoad(key())
     }
 
     func reload() {
-        month = store.month(containing: shown, weekStart: settings.weekStart, now: now())
-        facts = Self.facts(month, store: store, settings: settings, now: now())
+        let at = now()
+        month = store.month(containing: shown, weekStart: settings.weekStart, now: at)
+        facts = Self.facts(month, store: store, settings: settings, now: at)
+        _ = gate.needsLoad(key())
+    }
+
+    /// Loads only when the store's data, the day, the month shown or the week start is not what the last load used.
+    func reloadIfNeeded() { if gate.needsLoad(key()) { load() } }
+
+    private func load() {
+        let at = now()
+        month = store.month(containing: shown, weekStart: settings.weekStart, now: at)
+        facts = Self.facts(month, store: store, settings: settings, now: at)
     }
 
     private static func facts(_ month: MonthModel, store: CalendarStoring, settings: Settings, now: Date) -> MonthFacts {
@@ -47,6 +62,6 @@ final class MonthPaneModel: ObservableObject {
 
     private func move(_ months: Int) {
         shown = calendar.date(byAdding: .month, value: months, to: shown) ?? shown
-        reload()
+        reloadIfNeeded()
     }
 }
