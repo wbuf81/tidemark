@@ -74,7 +74,10 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func copySummary() {
         onWeek { vm in
             let dark = self.window?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            self.copy.copy(week: vm.week, now: vm.now(), calendar: .current, dark: dark)
+            // The picture is drawn under the sky of the moment, with the pace line a usual week gives it.
+            let sky = SkyBands.current(on: self.model.settings.skyFollowsTime, now: vm.now(), render: nil)
+            let usual = vm.store.usualWeek(before: vm.week.start, weekStart: vm.settings.weekStart, now: vm.now())
+            self.copy.copy(week: vm.week, now: vm.now(), calendar: .current, dark: dark, sky: sky, usual: usual)
         }
     }
 

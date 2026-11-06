@@ -5,7 +5,7 @@ import TidemarkCore
 /// The main window: Usage and the Week section, the copied picture and the weekly report.
 enum WindowShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("The main window", "The main window: the real window at its first size, drawn offscreen and cut at 1180 × 760 where it would scroll (window-usage, window-week-frame), and the Week section's content at 1180 points, its whole height (window-week-*), with the weekly report card and the picture Copy summary puts on the pasteboard. Then Month, Trends and Names & tags (window-month, window-trends-*, window-names-*), each pane alone in a 960 × 700 frame.")
+        ("The main window", "The main window: the real window at its first size, drawn offscreen and cut at 1180 × 760 where it would scroll (window-usage, window-week-frame), and the Week section's content at 1180 points, its whole height (window-week-*), with the weekly report card and the picture Copy summary puts on the pasteboard (the day and night skies; week-sky-dawn-sunset and week-sky-off the other skies). Then Month, Trends and Names & tags (window-month, window-trends-*, window-names-*), each pane alone in a 960 × 700 frame.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
@@ -18,6 +18,15 @@ enum WindowShots: ShotProvider {
             Shot(screen: "window", state: state, about: about, byLook: false) { dark in
                 let store = FixtureCalendar(edit: edit, problems: problems)
                 return Renderer.picture(WeekScene(model: stage.demo(s[0]), store: store, now: stage.now, day: day), dark: dark)
+            }
+        }
+        /// This week under another sky: the light picture is `light`'s sky, the dark one `dark`'s; nil is the sky switched off.
+        func skyScene(_ state: String, _ about: String, skies: (light: SkyBand, dark: SkyBand)?) -> Shot {
+            Shot(screen: "window", state: state, about: about, byLook: false) { dark in
+                let model = stage.demo(s[0])
+                if skies == nil { model.settings.skyFollowsTime = false }
+                let store = FixtureCalendar(edit: { $0 }, problems: [])
+                return Renderer.picture(WeekScene(model: model, store: store, now: stage.now, day: nil, skies: skies ?? (.day, .night)), dark: dark)
             }
         }
         func card(_ state: String, _ about: String, tab: ReportModel.Tab, phase: ReportModel.Phase = .idle) -> Shot {
@@ -38,6 +47,8 @@ enum WindowShots: ShotProvider {
                                                                calendar: demo, now: { stage.now }, skyBand: dark ? .night : .day), dark: dark)
             },
             scene("week-this-week", "Week, this week so far: brief, tiles, project bar, days and the grid"),
+            skyScene("week-sky-dawn-sunset", "Week this week so far under dawn (light) and sunset (dark)", skies: (.dawn, .sunset)),
+            skyScene("week-sky-off", "Week this week so far with the sky switched off: the plain light and dark", skies: nil),
             Shot(screen: "window", state: "week-sources-not-chosen", about: "Week before the user has chosen what Tidemark reads: the line and its button", byLook: false) { dark in
                 let model = stage.demo(s[0])
                 model.settings.sourcesChosen = false
@@ -62,7 +73,10 @@ enum WindowShots: ShotProvider {
             scene("problem", "A calendar problem above the pane: title in bold, then what it means", problems: WindowFixtures.problems),
             Shot(screen: "window", state: "copy-summary", about: "The picture Copy summary puts on the pasteboard: header, brief and grid, no sidebar", byLook: false) { dark in
                 let week = demo.week(containing: stage.now, weekStart: .monday, now: stage.now)
-                return CopyState.image(week: week, now: stage.now, calendar: .current, dark: dark, twentyFourHour: false)
+                let usual = demo.usualWeek(before: week.start, weekStart: .monday, now: stage.now)
+                // The light picture is the day sky and the dark one the night sky.
+                return CopyState.image(week: week, now: stage.now, calendar: .current, dark: dark, sky: dark ? .night : .day, usual: usual,
+                                       twentyFourHour: false)
             },
             card("report-plain", "Report card, Plain: three lines from the numbers", tab: .plain),
             Shot(screen: "window", state: "report-consent", about: "The one-time question before Claude Code writes the report", byLook: false) { dark in
@@ -85,10 +99,13 @@ struct WeekScene: View {
     @ObservedObject var model: AppModel
 
     let width: CGFloat
+    let skies: (light: SkyBand, dark: SkyBand)
 
-    init(model: AppModel, store: CalendarStoring, now: Date, day: Date?, width: CGFloat = 1180) {
+    init(model: AppModel, store: CalendarStoring, now: Date, day: Date?, width: CGFloat = 1180,
+         skies: (light: SkyBand, dark: SkyBand) = (.day, .night)) {
         self.model = model
         self.width = width
+        self.skies = skies
         let vm = CalendarViewModel(store: store, settings: model.settings, now: { now })
         if let day { vm.shownDay = day }
         _calendar = StateObject(wrappedValue: vm)
@@ -102,7 +119,7 @@ struct WeekScene: View {
             .frame(width: width)
             .background(Palette.tile)
             // The light picture is the day sky and the dark one the night sky (the sky off needs the setting off).
-            .environment(\.renderSkyBand, scheme == .dark ? .night : .day)
+            .environment(\.renderSkyBand, scheme == .dark ? skies.dark : skies.light)
     }
 }
 
