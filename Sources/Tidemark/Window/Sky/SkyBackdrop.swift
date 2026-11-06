@@ -100,12 +100,13 @@ struct SkyBandLayer: View {
 }
 
 enum SkyBandDrawing {
-    /// The orb's place and size in a band, from the mockup: y down from the band's top, x in from its right edge.
+    /// The orb's place and size in a band, from the mockup: y down from the band's top, x in from its right edge. Dawn and
+    /// sunset sit low, just above the cards' top edge (the mockup's 150 / 160 put a hard disc behind the glass: no live blur).
     static func orb(_ band: SkyBand) -> (fromRight: Double, y: Double, radius: Double) {
         switch band {
-        case .dawn: (58, 150, 17)
+        case .dawn: (58, 114, 17)
         case .day: (58, 98, 15)
-        case .sunset: (58, 160, 20)
+        case .sunset: (58, 120, 20)
         case .night: (58, 96, 13)
         }
     }
