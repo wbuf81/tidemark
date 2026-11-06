@@ -79,6 +79,19 @@ import Foundation
         #expect(series.marks.filter(\.isToday).map(\.label) == ["Wed"])
     }
 
+    @Test func aForecastSaysWhetherItFillsBeforeTheReset() {
+        #expect(Self.harbor.forecast?.fillsBeforeReset == true)
+        #expect(Self.personal.forecast?.fillsBeforeReset == false)
+    }
+
+    @Test func aWeekStartingLateInTheDayDoesNotCrowdItsFirstTwoLabels() {
+        // Thu 9 PM to Thu 9 PM: Friday's midnight is 3 hours in, so "Thu" and "Fri" would print on top of each other.
+        let start = local(2026, 10, 15, 21)
+        let marks = TideSeries.dayMarks(start: start, reset: start.addingTimeInterval(168 * 3600), now: nil, formatting: fmt)
+        #expect(marks.map(\.label) == ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"])
+        #expect(marks.first?.x ?? 0 > 0)
+    }
+
     @Test func lastWeekHasNoNowNoForecastButTheSameDiagonal() throws {
         let h = Self.harbor
         let prior = Self.reset.addingTimeInterval(-Pace.window)

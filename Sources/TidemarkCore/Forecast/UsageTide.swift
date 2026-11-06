@@ -53,6 +53,9 @@ public struct TideSeries: Equatable, Sendable {
                           showsEvenPace: detail.id.kind == .week, hours: [], marks: marks)
     }
 
+    /// Labels closer than this (a share of the window: about 8 hours of a week) would overlap.
+    static let crowded = 0.05
+
     /// The first day from the left edge, then each local midnight inside the window; the one `now` is in is today.
     static func dayMarks(start: Date, reset: Date, now: Date?, formatting f: Formatting) -> [TideDayMark] {
         let span = reset.timeIntervalSince(start)
@@ -64,6 +67,9 @@ public struct TideSeries: Equatable, Sendable {
             day = next
             marks.append(TideDayMark(x: day.timeIntervalSince(start) / span, label: f.weekday(day), isToday: today(day)))
         }
+        // A window starting late in its day (Thu 9 PM) has its first midnight a few hours in: the two labels would print on top of
+        // each other, so the start's goes (the first midnight then names the first whole day).
+        if marks.count > 1, marks[1].x < Self.crowded { marks.removeFirst() }
         return marks
     }
 
