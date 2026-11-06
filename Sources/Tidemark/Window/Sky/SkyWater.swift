@@ -57,22 +57,24 @@ struct WaterFilled<S: Shape>: View {
     }
 }
 
-/// A shape's top edge drawn as the water's crest (1.6 pt, the crest colour), with a glint running along it every 7 s
-/// while the window's motion is on.
+/// A shape's top edge drawn as the water's crest (1.6 pt, the crest colour). With `glint` (the main tide of a page: Month's,
+/// the Trends and detail charts, Usage's) a glint runs along it every 7 s while the window's motion is on; tanks, pools and
+/// small crests keep the line alone.
 struct TideCrest<S: Shape>: View {
     let shape: S
+    var glint = false
     @Environment(\.skyPalette) private var palette
     @Environment(\.skyMotion) private var motion
 
     var body: some View {
         ZStack {
             shape.stroke(palette.water.crest.opacity(0.9), lineWidth: 1.6)
-            if motion.ambient {
-                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
-                    let glint = SkyMotion.crestGlint(time: context.date.timeIntervalSinceReferenceDate)
-                    shape.trim(from: max(0, glint.x - 0.07), to: glint.x)
+            if glint, motion.ambient {
+                AmbientTimeline { time in
+                    let run = SkyMotion.crestGlint(time: time)
+                    shape.trim(from: max(0, run.x - 0.07), to: run.x)
                         .stroke(Color.white, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-                        .opacity(glint.opacity)
+                        .opacity(run.opacity)
                 }
             }
         }
@@ -83,15 +85,23 @@ struct TideCrest<S: Shape>: View {
 /// `SmoothCurve.monotone` so layers stacked from it don't cross. `closed` is the water below it (to the foot); not, just the
 /// surface line, for the crest.
 struct SmoothWaterShape: Shape {
-    var points: [CGPoint]
-    var closed = true
+    let points: [CGPoint]
+    let closed: Bool
+    /// The curve through `points`, worked out once when the shape is made, not each time it is drawn (a glint draws it at every tick).
+    private let segments: [CurveSegment]
+
+    init(points: [CGPoint], closed: Bool = true) {
+        self.points = points
+        self.closed = closed
+        segments = points.count >= 2 ? SmoothCurve.monotone(points.map { CurvePoint(Double($0.x), Double($0.y)) }) : []
+    }
 
     func path(in rect: CGRect) -> Path {
         func at(_ p: CGPoint) -> CGPoint { CGPoint(x: rect.minX + p.x * rect.width, y: rect.minY + p.y * rect.height) }
         var path = Path()
         guard let first = points.first, points.count >= 2 else { return path }
         path.move(to: at(first))
-        for s in SmoothCurve.monotone(points.map { CurvePoint(Double($0.x), Double($0.y)) }) {
+        for s in segments {
             path.addCurve(to: at(CGPoint(x: s.end.x, y: s.end.y)),
                           control1: at(CGPoint(x: s.control1.x, y: s.control1.y)),
                           control2: at(CGPoint(x: s.control2.x, y: s.control2.y)))
@@ -120,9 +130,7 @@ struct Bubbles: View {
 
     var body: some View {
         if motion.ambient {
-            TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
-                canvas(time: context.date.timeIntervalSinceReferenceDate)
-            }
+            AmbientTimeline { time in canvas(time: time) }
         } else if renderStyle == .showcase {
             canvas(time: 1.7)
         }

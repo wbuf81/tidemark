@@ -148,11 +148,16 @@ struct SkyLayerView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
+    @Environment(\.skyMotion) private var skyMotion
 
     var body: some View {
         if moves, !reduceMotion, renderStyle == .live {
-            TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
-                sky(time: context.date.timeIntervalSinceReferenceDate)
+            if skyMotion.ambient {
+                AmbientTimeline { time in sky(time: time) }
+            } else {
+                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
+                    sky(time: context.date.timeIntervalSinceReferenceDate)
+                }
             }
         } else {
             sky(time: SkyMotion.stillTime)
@@ -772,6 +777,7 @@ struct WaterCardView: View {
     @Environment(\.renderStyle) private var renderStyle
     @Environment(\.waterRenderMotion) private var renderMotion
     @Environment(\.renderSkyBand) private var renderBand
+    @Environment(\.skyMotion) private var skyMotion
     @StateObject private var frame = ScreenFrameBox()
     @StateObject private var driver = WaterDriver()
 
@@ -800,8 +806,15 @@ struct WaterCardView: View {
                     card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
                 }
             } else if idleRuns, let state {
-                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
-                    card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
+                if skyMotion.ambient {
+                    // On the main window's Usage page the idle motion rides the window's one clock, not a timeline per card.
+                    AmbientTimeline { time in
+                        card(glance, old: old, level: level, inUse: inUse, state: state, now: Date(timeIntervalSinceReferenceDate: time))
+                    }
+                } else {
+                    TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
+                        card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
+                    }
                 }
             } else {
                 card(glance, old: old, level: level, inUse: inUse, state: state, now: nil)

@@ -101,7 +101,7 @@ struct TideChartView: View {
             let top = points.map(\.y).min() ?? 0
             ZStack {
                 WaterFilled(shape: SmoothWaterShape(points: points), top: top)
-                TideCrest(shape: SmoothWaterShape(points: points, closed: false))
+                TideCrest(shape: SmoothWaterShape(points: points, closed: false), glint: true)
                 if working, !old, let now = series.now {
                     Bubbles(count: 8, seed: 24, surface: f.y(now.y))
                 }

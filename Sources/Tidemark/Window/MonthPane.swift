@@ -179,7 +179,7 @@ private struct MonthTide: View {
             ZStack {
                 SmoothWaterShape(points: back).fill(palette.water.top.opacity(0.45))
                 WaterFilled(shape: SmoothWaterShape(points: pts), top: (pts.map(\.y).min() ?? 0))
-                TideCrest(shape: SmoothWaterShape(points: pts, closed: false))
+                TideCrest(shape: SmoothWaterShape(points: pts, closed: false), glint: true)
             }
             .frame(width: width, height: th)
             .tideRise(on: model.shown)

@@ -9,6 +9,7 @@ struct SkyFollower: ViewModifier {
     @ObservedObject var model: AppModel
     @ObservedObject var settings: Settings
     @StateObject private var gate = MotionGate()
+    @StateObject private var clock = AmbientClock()
     @Environment(\.renderSkyBand) private var renderBand
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
@@ -22,9 +23,13 @@ struct SkyFollower: ViewModifier {
         let band = Self.band(settings: settings, now: model.now, render: renderBand)
         let live = renderStyle == .live
         let rises = settings.idleMotion && !reduceMotion && live
+        let ambient = rises && gate.runs
         content
             .skyScene(band: band)
-            .environment(\.skyMotion, SkyMotionMode(rises: rises, ambient: rises && gate.runs))
+            .environment(\.skyMotion, SkyMotionMode(rises: rises, ambient: ambient))
+            .environment(\.ambientClock, clock)
+            .onAppear { clock.run(ambient) }
+            .onChange(of: ambient) { _, now in clock.run(now) }
             .background { if live { MotionGateReader(gate: gate) } }
     }
 }

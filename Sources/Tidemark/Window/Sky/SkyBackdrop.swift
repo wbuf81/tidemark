@@ -81,9 +81,7 @@ struct SkyBandLayer: View {
     var body: some View {
         if let band = palette.band {
             if motion.ambient {
-                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
-                    canvas(band, time: context.date.timeIntervalSinceReferenceDate)
-                }
+                AmbientTimeline { time in canvas(band, time: time) }
             } else {
                 canvas(band, time: SkyMotion.stillTime)
             }

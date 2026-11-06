@@ -71,7 +71,6 @@ struct TrendsChart: View {
     var trigger = ""
 
     @Environment(\.skyPalette) private var palette
-    @StateObject private var hover = PaneBox<Int?>(nil)
 
     static let height: CGFloat = 252
     static let top: CGFloat = 34
@@ -171,7 +170,7 @@ struct TrendsChart: View {
                                          startPoint: UnitPoint(x: 0.5, y: topY), endPoint: UnitPoint(x: 0.5, y: bottomY)))
                 SmoothWaterShape(points: upper, closed: false).stroke(Color.white.opacity(0.55), lineWidth: 1)
             }
-            if surface.count >= 2 { TideCrest(shape: SmoothWaterShape(points: surface, closed: false)) }
+            if surface.count >= 2 { TideCrest(shape: SmoothWaterShape(points: surface, closed: false), glint: true) }
         }
         .frame(width: f.width, height: Self.height)
         .tideRise(on: trigger)
@@ -270,30 +269,40 @@ struct TrendsChart: View {
 
     // MARK: Hover
 
-    private func column(_ f: Frame, _ i: Int) -> (CGFloat, CGFloat) {
-        (i == 0 ? 0 : (f.x(i - 1) + f.x(i)) / 2, i == f.n - 1 ? f.width : (f.x(i) + f.x(i + 1)) / 2)
-    }
+    private func hoverLayer(_ f: Frame) -> some View { HoverLayer(insights: insights, f: f) }
 
-    private func hoverLayer(_ f: Frame) -> some View {
-        ZStack(alignment: .topLeading) {
-            if let i = hover.value, let info = insights.hover(week: i) {
-                let (x0, x1) = column(f, i)
-                Rectangle().fill(Color.white.opacity(0.14)).frame(width: x1 - x0, height: Self.height).offset(x: x0)
-                HoverCard(title: info.title, lines: info.lines)
-                    .offset(x: f.x(i) > f.width * 0.6 ? max(f.x(i) - 14 - 210, 0) : min(f.x(i) + 14, max(f.width - 210, 0)), y: 8)
-            }
-            Color.clear.contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    switch phase {
-                    case .active(let p):
-                        let i = (0..<f.n).min { abs(f.x($0) - p.x) < abs(f.x($1) - p.x) }
-                        if hover.value != i { hover.value = i }
-                    case .ended:
-                        hover.value = nil
-                    }
-                }
+    /// The hovered week's column and card, with the hover state of its own: moving the mouse redraws this and nothing else (the
+    /// water, the notes and the grid are not re-worked).
+    private struct HoverLayer: View {
+        let insights: TrendInsights
+        let f: Frame
+        @StateObject private var hover = PaneBox<Int?>(nil)
+
+        private func column(_ i: Int) -> (CGFloat, CGFloat) {
+            (i == 0 ? 0 : (f.x(i - 1) + f.x(i)) / 2, i == f.n - 1 ? f.width : (f.x(i) + f.x(i + 1)) / 2)
         }
-        .frame(width: f.width, height: Self.height)
+
+        var body: some View {
+            ZStack(alignment: .topLeading) {
+                if let i = hover.value, let info = insights.hover(week: i) {
+                    let (x0, x1) = column(i)
+                    Rectangle().fill(Color.white.opacity(0.14)).frame(width: x1 - x0, height: TrendsChart.height).offset(x: x0)
+                    HoverCard(title: info.title, lines: info.lines)
+                        .offset(x: f.x(i) > f.width * 0.6 ? max(f.x(i) - 14 - 210, 0) : min(f.x(i) + 14, max(f.width - 210, 0)), y: 8)
+                }
+                Color.clear.contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let p):
+                            let i = (0..<f.n).min { abs(f.x($0) - p.x) < abs(f.x($1) - p.x) }
+                            if hover.value != i { hover.value = i }
+                        case .ended:
+                            hover.value = nil
+                        }
+                    }
+            }
+            .frame(width: f.width, height: TrendsChart.height)
+        }
     }
 }
 

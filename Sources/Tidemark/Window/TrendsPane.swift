@@ -264,7 +264,6 @@ private struct WhenYouWork: View {
 private struct ClockStrip: View {
     let insights: TrendInsights
     let riseKey: String
-    @StateObject private var hover = PaneBox<Int?>(nil)
     @Environment(\.skyPalette) private var palette
 
     private static let stops: [(Double, UInt32)] = [
@@ -320,26 +319,44 @@ private struct ClockStrip: View {
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
             .tideRise(on: riseKey)
-            if let hr = hover.value, hours.indices.contains(hr), hours[hr] > 0 {
-                Text(insights.hover(hour: hr))
-                    .font(Theme.font(12, .semibold)).foregroundStyle(palette.pillInk)
-                    .fixedSize()
-                    .padding(.horizontal, 9).padding(.vertical, 5)
-                    .background(Capsule().fill(palette.pill).shadow(color: .black.opacity(0.22), radius: 5, y: 3))
-                    .offset(x: min(max(CGFloat(hr) * bw + bw / 2 - 70, 0), max(width - 150, 0)), y: 6)
-                    .allowsHitTesting(false)
-            }
-            Color.clear.contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    switch phase {
-                    case .active(let p):
-                        let hr = min(max(Int(p.x / bw), 0), 23)
-                        if hover.value != hr { hover.value = hr }
-                    case .ended: hover.value = nil
-                    }
-                }
+            StripHover(insights: insights, hours: hours, width: width, height: Self.height)
         }
         .frame(width: width, height: Self.height)
+    }
+
+    /// The hovered hour's label, with the hover state of its own: moving the mouse redraws this and not the bars.
+    private struct StripHover: View {
+        let insights: TrendInsights
+        let hours: [TimeInterval]
+        let width: CGFloat
+        let height: CGFloat
+        @StateObject private var hover = PaneBox<Int?>(nil)
+        @Environment(\.skyPalette) private var palette
+
+        var body: some View {
+            let bw = width / 24
+            ZStack(alignment: .topLeading) {
+                if let hr = hover.value, hours.indices.contains(hr), hours[hr] > 0 {
+                    Text(insights.hover(hour: hr))
+                        .font(Theme.font(12, .semibold)).foregroundStyle(palette.pillInk)
+                        .fixedSize()
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(palette.pill).shadow(color: .black.opacity(0.22), radius: 5, y: 3))
+                        .offset(x: min(max(CGFloat(hr) * bw + bw / 2 - 70, 0), max(width - 150, 0)), y: 6)
+                        .allowsHitTesting(false)
+                }
+                Color.clear.contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let p):
+                            let hr = min(max(Int(p.x / bw), 0), 23)
+                            if hover.value != hr { hover.value = hr }
+                        case .ended: hover.value = nil
+                        }
+                    }
+            }
+            .frame(width: width, height: height, alignment: .topLeading)
+        }
     }
 
     private func bandName(_ text: String, x: CGFloat, anchor: Alignment, width: CGFloat) -> some View {

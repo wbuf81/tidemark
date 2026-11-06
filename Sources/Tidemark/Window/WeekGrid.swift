@@ -328,9 +328,7 @@ private struct NowDot: View {
 
     var body: some View {
         if pulses {
-            TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
-                dot(phase: (sin(context.date.timeIntervalSinceReferenceDate * 2 * .pi / 2.4) + 1) / 2)
-            }
+            AmbientTimeline { time in dot(phase: (sin(time * 2 * .pi / 2.4) + 1) / 2) }
         } else {
             dot(phase: 0.5)
         }
