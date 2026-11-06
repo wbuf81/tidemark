@@ -13,6 +13,8 @@ final class MonthPaneModel: ObservableObject {
     /// The first day of the month shown.
     @Published private(set) var shown: Date
     @Published private(set) var month: MonthModel
+    /// The words and numbers about the month shown.
+    @Published private(set) var facts: MonthFacts
 
     private var calendar: Calendar { .current }
 
@@ -23,11 +25,21 @@ final class MonthPaneModel: ObservableObject {
         let cal = Calendar.current
         let start = cal.dateInterval(of: .month, for: now())?.start ?? now()
         shown = start
-        month = store.month(containing: start, weekStart: settings.weekStart, now: now())
+        let model = store.month(containing: start, weekStart: settings.weekStart, now: now())
+        month = model
+        facts = Self.facts(model, store: store, settings: settings, now: now())
     }
 
     func reload() {
         month = store.month(containing: shown, weekStart: settings.weekStart, now: now())
+        facts = Self.facts(month, store: store, settings: settings, now: now())
+    }
+
+    private static func facts(_ month: MonthModel, store: CalendarStoring, settings: Settings, now: Date) -> MonthFacts {
+        let weekStart = settings.weekStart
+        return MonthFacts.make(month: month, now: now, calendar: .current) { start in
+            store.usualWeek(before: start, weekStart: weekStart, now: now)
+        }
     }
 
     func previous() { move(-1) }
