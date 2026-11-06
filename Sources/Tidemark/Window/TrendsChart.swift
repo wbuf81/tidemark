@@ -110,7 +110,7 @@ struct TrendsChart: View {
                 } else {
                     grid(frame)
                     water(frame)
-                    veil(frame)
+                    gridLabels(frame)
                     if showUsual, let usual = insights.usualWeek { usualLine(frame, usual) }
                     notes(frame)
                     hoverLayer(frame)
@@ -131,10 +131,23 @@ struct TrendsChart: View {
                 let y = f.y(TimeInterval(hours) * 3600)
                 Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: f.width, y: y)) }
                     .stroke(palette.fg.opacity(0.14), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
-                Text("\(hours)h").font(Theme.font(11.5)).foregroundStyle(palette.dim)
-                    .position(x: 4 + 14, y: y - 5 - 7)
             }
         }
+        .accessibilityHidden(true)
+    }
+
+    /// The gridline hours, over the water in the dim ink on a pill-coloured chip so they read on water and on sky.
+    private func gridLabels(_ f: Frame) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(insights.gridHours, id: \.self) { hours in
+                Text("\(hours)h").font(Theme.font(11.5)).foregroundStyle(palette.dim)
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(palette.pill.opacity(0.75)))
+                    .fixedSize()
+                    .position(x: 4 + 14, y: f.y(TimeInterval(hours) * 3600) - 12)
+            }
+        }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
@@ -163,20 +176,6 @@ struct TrendsChart: View {
         .frame(width: f.width, height: Self.height)
         .tideRise(on: trigger)
         .accessibilityHidden(true)
-    }
-
-    /// A veil over the last half week's stretch: it isn't over yet.
-    @ViewBuilder private func veil(_ f: Frame) -> some View {
-        if insights.model.lastIsPartial, f.n >= 2 {
-            let x0 = f.x(f.n - 2) + (f.x(f.n - 1) - f.x(f.n - 2)) * 0.5
-            let tops = insights.stackTops
-            let topY = max(f.y(tops.last ?? 0) - 12, 0)
-            Rectangle().fill(palette.surface.opacity(0.35))
-                .frame(width: f.width - x0, height: Self.height - topY)
-                .offset(x: x0, y: topY)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
     }
 
     private func usualLine(_ f: Frame, _ usual: TimeInterval) -> some View {
