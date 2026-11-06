@@ -19,24 +19,44 @@ struct TidemarkWeekButtonStyle: ButtonStyle {
     }
 }
 
-/// The brief card, then the grid, or the empty line.
-struct WeekBody: View {
+/// Everything under the band: the partial-week note, then the day headings and the grid, or the empty line.
+struct WeekBelow: View {
     let week: WeekModel
     let now: Date
     let calendar: Calendar
     var twentyFourHour = Formatting.prefers24Hour()
+    @Environment(\.skyPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if week.isPartial {
                 Text(WindowCopy.partialWeek)
-                    .font(Theme.font(12.5)).foregroundStyle(Palette.dim)
+                    .font(Theme.font(12.5)).foregroundStyle(palette.dim)
             }
-            BriefCard(week: week, now: now, calendar: calendar)
-            if !week.items.isEmpty {
+            if week.items.isEmpty {
+                Text(WindowCopy.emptyWeek).font(Theme.font(13)).foregroundStyle(palette.dim)
+            } else {
                 WeekGrid(week: week, now: now, calendar: calendar, twentyFourHour: twentyFourHour)
             }
         }
+        .padding(EdgeInsets(top: 14, leading: 24, bottom: 24, trailing: 24))
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// What a week's usual week is, worked out once per shown week (it reads seven weeks from the store).
+@MainActor
+final class UsualWeekCache: ObservableObject {
+    private var key: [Double] = []
+    private var value: UsualWeek?
+
+    func usual(for week: WeekModel, store: CalendarStoring, weekStart: WeekStart, now: Date) -> UsualWeek? {
+        // The week's own total changing says the store changed (a refresh, another demo): read the weeks before it again.
+        let k = [week.start.timeIntervalSinceReferenceDate, week.total]
+        if key == k { return value }
+        value = store.usualWeek(before: week.start, weekStart: weekStart, now: now)
+        key = k
+        return value
     }
 }
 
@@ -66,7 +86,7 @@ struct WeekGate: View {
     }
 }
 
-/// The Week section: the range and its buttons, then the week.
+/// The Week section: the band of sky (range, buttons, big hours, notes, tanks), then the days below it.
 struct WeekPane: View {
     @ObservedObject var calendar: CalendarViewModel
     @ObservedObject var copy: CopyState
@@ -74,17 +94,20 @@ struct WeekPane: View {
     var onCopy: () -> Void
     var scrolls = true
     var twentyFourHour = Formatting.prefers24Hour()
+    @StateObject private var usualCache = UsualWeekCache()
 
     private var cal: Calendar { .current }
 
     var body: some View {
-        let content = VStack(alignment: .leading, spacing: 14) {
-            header
-            WeekBody(week: calendar.week, now: calendar.now(), calendar: cal, twentyFourHour: twentyFourHour)
+        let week = calendar.week
+        let now = calendar.now()
+        let usual = usualCache.usual(for: week, store: calendar.store, weekStart: calendar.settings.weekStart, now: now)
+        let content = VStack(alignment: .leading, spacing: 0) {
+            SkyBandHeader(name: "week") {
+                WeekBandContent(week: week, now: now, calendar: cal, usual: usual) { buttons }
+            }
+            WeekBelow(week: week, now: now, calendar: cal, twentyFourHour: twentyFourHour)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 16)
-        .padding(.bottom, 18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         if scrolls {
             ScrollView { content }
@@ -93,42 +116,23 @@ struct WeekPane: View {
         }
     }
 
-    private var header: some View {
-        let title = Text(WindowCopy.range(calendar.week, calendar: cal))
-            .font(Theme.font(21, .bold)).foregroundStyle(Palette.bright)
-            .accessibilityAddTraits(.isHeader)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                title.lineLimit(1).fixedSize()
-                Spacer(minLength: 8)
-                buttons
-            }
-            // Too narrow for one line (the window's smallest size): the buttons go under the title.
-            VStack(alignment: .leading, spacing: 8) {
-                title
-                buttons
-            }
-        }
-    }
-
     private var buttons: some View {
-        HStack(spacing: 6) {
+        Group {
             Button("‹ \(WindowCopy.dayMonth(calendar.previousWeekStart, calendar: cal))") { calendar.previousWeek() }
                 .accessibilityLabel("Previous week, from \(WindowCopy.dayMonth(calendar.previousWeekStart, calendar: cal))")
-                .buttonStyle(TidemarkWeekButtonStyle())
+                .buttonStyle(.sky)
             if !calendar.isThisWeek {
                 Button("\(WindowCopy.dayMonth(calendar.nextWeekStart, calendar: cal)) ›") { calendar.nextWeek() }
                     .accessibilityLabel("Next week, from \(WindowCopy.dayMonth(calendar.nextWeekStart, calendar: cal))")
-                    .buttonStyle(TidemarkWeekButtonStyle())
+                    .buttonStyle(.sky)
             }
             // On this week it does nothing, and stays as the mockup draws it.
             Button("Today") { calendar.today() }
-                .buttonStyle(TidemarkWeekButtonStyle())
+                .buttonStyle(.sky)
             Button("Report") { onReport() }
-                .buttonStyle(TidemarkWeekButtonStyle())
+                .buttonStyle(.sky)
             Button(copy.copied ? "Copied" : "Copy summary") { onCopy() }
-                .buttonStyle(TidemarkWeekButtonStyle(primary: true))
+                .buttonStyle(.skyPrimary)
         }
-        .fixedSize()
     }
 }

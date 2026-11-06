@@ -1,126 +1,363 @@
 import SwiftUI
 import TidemarkCore
 
-/// The week's brief: the lede, four tiles, the project bar and its legend, and the days that have
-/// time. Drawn with plain stacks so it can be copied as a picture.
-struct BriefCard: View {
+/// What sits on the sky at the top of the Week pane (the mockup's `.w22bin`): the range and its buttons, the big hours and
+/// what they mean, the brief, the two notes and the week's tanks. Drawn with plain stacks so it can be copied as a picture.
+struct WeekBandContent<Buttons: View>: View {
     let week: WeekModel
     let now: Date
     let calendar: Calendar
+    let usual: UsualWeek?
+    @ViewBuilder var buttons: Buttons
+    @Environment(\.skyPalette) private var palette
+
+    private var isThisWeek: Bool { week.days.count > 7 && now >= week.days[0] && now < week.days[7] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            // Pane at 700 points or more (652 inside its padding): the month's full name.
+            WidthChoice(threshold: 652) {
+                SkyTitleRow(title: WeekInsights.longRange(week, calendar: calendar)) { buttons }
+                SkyTitleRow(title: WindowCopy.range(week, calendar: calendar)) { buttons }
+            }
+            bigRow.padding(.top, 8)
             if !week.brief.isEmpty {
                 Text(week.brief)
-                    .font(Theme.font(15))
-                    .foregroundStyle(Palette.bright)
-                    .lineSpacing(2)
+                    .font(Theme.font(16, .medium))
+                    .foregroundStyle(palette.fg)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 580, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
             }
-            tiles
-            if week.sessions == 0 {
-                Text(WindowCopy.emptyWeek).font(Theme.font(13)).foregroundStyle(Palette.dim)
-            } else {
-                if !week.projects.isEmpty {
-                    ProjectBar(projects: week.projects).accessibilityHidden(true)
-                    legend
+            if week.sessions > 0 {
+                TwoUp(minColumn: 320, spacing: 12) {
+                    WhereItWentCard(week: week)
+                    UnderWhichSkyCard(week: week, calendar: calendar)
                 }
-                days
+                .padding(.top, 14)
             }
+            WeekTanks(week: week, now: now, calendar: calendar)
+                .padding(.top, 16)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.line, lineWidth: 1))
     }
 
-    private var tiles: some View {
-        HStack(spacing: 1) {
-            tile("Hours", HoursText.format(week.total), "overlaps counted once")
-            tile("Sessions", "\(week.sessions)", WindowCopy.sessionsDetail(week))
-            tile("Commits", "\(week.commits)", WindowCopy.commitsDetail(week))
-            tile("Projects", "\(week.projects.count)", label: WindowCopy.projectsDetail(week)) {
-                if let parts = WindowCopy.projectsDetailParts(week) {
-                    // A long name gives way; "took 44%" always shows.
-                    HStack(spacing: 0) {
-                        Text(parts.name).lineLimit(1).truncationMode(.tail)
-                        Text(parts.rest).lineLimit(1).fixedSize()
+    private var bigRow: some View {
+        HStack(alignment: .center, spacing: 18) {
+            if week.total > 0 { BigHours(seconds: week.total) } else { ZeroHours() }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isThisWeek ? "so far this week" : "that week")
+                    .font(Theme.font(15, .bold)).foregroundStyle(palette.fg)
+                if week.sessions == 0 {
+                    Text(isThisWeek ? "nothing yet this week" : "no sessions that week")
+                        .font(Theme.font(14)).foregroundStyle(palette.dim)
+                } else {
+                    if let pace = WeekInsights.pace(week, usual: usual, now: now, calendar: calendar) {
+                        Text(pace).font(Theme.font(14)).foregroundStyle(palette.dim)
                     }
-                } else {
-                    Text(WindowCopy.projectsDetail(week))
+                    stats
                 }
             }
-        }
-        .background(Palette.line)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.line, lineWidth: 1))
-    }
-
-    private func tile(_ k: String, _ n: String, _ l: String) -> some View {
-        tile(k, n, label: l) { Text(l).lineLimit(1).truncationMode(.tail) }
-    }
-
-    private func tile<Detail: View>(_ k: String, _ n: String, label l: String, @ViewBuilder detail: () -> Detail) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(k).font(Theme.font(11)).foregroundStyle(Palette.faint)
-            Text(n).font(Theme.font(20, .bold)).foregroundStyle(Palette.bright)
-            detail().font(Theme.font(11.5)).foregroundStyle(Palette.dim)
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.tile)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(k): \(n), \(l)")
-    }
-
-    private var legend: some View {
-        WeekFlowLayout(spacing: 14, lineSpacing: 4) {
-            ForEach(week.projects, id: \.name) { project in
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 2).fill(Palette.c[min(project.colorIndex, 6)]).frame(width: 8, height: 8)
-                    Text(project.name).foregroundStyle(Palette.fg).lineLimit(1).truncationMode(.tail)
-                    Text(HoursText.format(project.seconds)).foregroundStyle(Palette.dim)
-                }
-                .font(Theme.font(12))
-                .frame(maxWidth: 320, alignment: .leading)
-                .accessibilityElement(children: .combine)
-            }
+            .frame(maxWidth: 430, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private var days: some View {
-        let shown = (0..<7).filter { week.perDay.indices.contains($0) && week.perDay[$0] > 0 }
-        return HStack(alignment: .top, spacing: 8) {
-            ForEach(0..<7, id: \.self) { slot in
-                if slot < shown.count {
-                    day(shown[slot])
-                } else {
-                    Color.clear.frame(maxWidth: .infinity)
-                }
-            }
+    private var stats: some View {
+        let line = WeekInsights.stats(week, calendar: calendar)
+        let dim = palette.dim, fg = palette.fg
+        let text: Text
+        if let r = line.range(of: "high tide ") {
+            text = Text(String(line[..<r.upperBound])).foregroundColor(dim)
+                + Text(String(line[r.upperBound...])).fontWeight(.bold).foregroundColor(fg)
+        } else {
+            text = Text(line).foregroundColor(dim)
         }
-    }
-
-    private func day(_ d: Int) -> some View {
-        let today = calendar.isDate(week.days[d], inSameDayAs: now)
-        let note = week.dayNotes.indices.contains(d) ? week.dayNotes[d] : ""
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(WindowCopy.dayHeading(week, day: d, now: now, calendar: calendar))
-                .font(Theme.font(12, .bold))
-                .foregroundStyle(today ? Palette.blueInk : Palette.bright)
-            Text(WindowCopy.dayHours(week, day: d, now: now, calendar: calendar))
-                .font(Theme.font(11)).foregroundStyle(Palette.dim)
-            if !note.isEmpty {
-                Text(note).font(Theme.font(12)).foregroundStyle(Palette.fg).padding(.top, 3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
+        return text.font(Theme.font(13))
     }
 }
 
-/// The bar of a week's projects, each as wide as its share, with 2 pt gaps.
+/// "0h": the big number of a week with nothing in it (`BigHours` writes "0m").
+private struct ZeroHours: View {
+    @Environment(\.skyPalette) private var palette
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("0").font(.system(size: 56, weight: .ultraLight).monospacedDigit()).tracking(-1.7).foregroundStyle(palette.fg)
+            Text("h").font(.system(size: 26, weight: .light)).foregroundStyle(palette.dim)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("0 hours")
+    }
+}
+
+// MARK: Layouts that choose by the width they are offered
+
+/// The first of two views when the offered width reaches `threshold`, else the second (the other is not drawn).
+struct WidthChoice: Layout {
+    var threshold: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let chosen = pick(proposal, subviews) else { return .zero }
+        return chosen.sizeThatFits(proposal)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let proposal = ProposedViewSize(width: bounds.width, height: bounds.height)
+        guard let chosen = pick(proposal, subviews) else { return }
+        chosen.place(at: bounds.origin, proposal: proposal)
+    }
+
+    private func pick(_ proposal: ProposedViewSize, _ subviews: Subviews) -> LayoutSubview? {
+        guard subviews.count >= 2 else { return subviews.first }
+        return (proposal.width ?? .infinity) >= threshold ? subviews[0] : subviews[1]
+    }
+}
+
+/// Two views side by side (equal widths and heights) when each gets `minColumn` points, else one above the other.
+struct TwoUp: Layout {
+    var minColumn: CGFloat
+    var spacing: CGFloat = 12
+
+    private func side(_ proposal: ProposedViewSize) -> Bool { (proposal.width ?? .infinity) >= minColumn * 2 + spacing }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? minColumn * 2 + spacing
+        if side(proposal) {
+            let column = (width - spacing) / 2
+            let tallest = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }.max() ?? 0
+            return CGSize(width: width, height: tallest)
+        }
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if side(ProposedViewSize(width: bounds.width, height: nil)) {
+            let column = (bounds.width - spacing) / 2
+            let tallest = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }.max() ?? 0
+            for (i, view) in subviews.enumerated() {
+                view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (column + spacing), y: bounds.minY),
+                           proposal: ProposedViewSize(width: column, height: tallest))
+            }
+        } else {
+            var y = bounds.minY
+            for view in subviews {
+                let height = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                view.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+                y += height + spacing
+            }
+        }
+    }
+}
+
+// MARK: The two notes
+
+/// A sentence in parts: the words in the dim colour, the bold parts in the bright one.
+struct SaidText: View {
+    let parts: [TextPart]
+    @Environment(\.skyPalette) private var palette
+
+    var body: some View {
+        let dim = palette.dim, fg = palette.fg
+        let text = parts.reduce(Text("")) { acc, part in
+            acc + (part.bold ? Text(part.text).fontWeight(.semibold).foregroundColor(fg) : Text(part.text).foregroundColor(dim))
+        }
+        text.font(Theme.font(14)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// "Where it went": a sentence, a bar of the projects' shares in their colours and the legend. At most six projects; the rest are "Other".
+struct WhereItWentCard: View {
+    let week: WeekModel
+    @Environment(\.skyPalette) private var palette
+
+    struct Slice: Identifiable {
+        var name: String
+        var seconds: TimeInterval
+        var colorIndex: Int
+        var id: String { name }
+    }
+
+    static func slices(_ projects: [ProjectTotal]) -> [Slice] {
+        let all = projects.filter { $0.seconds > 0 }
+        var out = all.prefix(6).map { Slice(name: $0.name, seconds: $0.seconds, colorIndex: $0.colorIndex) }
+        let rest = all.dropFirst(6)
+        if !rest.isEmpty { out.append(Slice(name: "Other", seconds: rest.reduce(0) { $0 + $1.seconds }, colorIndex: 6)) }
+        return out
+    }
+
+    var body: some View {
+        let slices = Self.slices(week.projects)
+        let sum = slices.reduce(0) { $0 + $1.seconds }
+        SkyCard {
+            Text("Where it went").skyEyebrow()
+            if let top = slices.first, sum > 0 {
+                SaidText(parts: WeekInsights.whereSentence(project: top.name, share: top.seconds / sum)).padding(.top, 4).padding(.bottom, 8)
+                ProjectBar(projects: slices.map { ProjectTotal(name: $0.name, seconds: $0.seconds, sessions: 0, commits: 0, colorIndex: $0.colorIndex) })
+                    .accessibilityHidden(true)
+                WeekFlowLayout(spacing: 14, lineSpacing: 4) {
+                    ForEach(slices) { slice in
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 3).fill(Palette.c[min(slice.colorIndex, 6)]).frame(width: 9, height: 9)
+                            Text(slice.name).foregroundStyle(palette.dim).lineLimit(1).truncationMode(.tail)
+                            Text(HoursText.short(slice.seconds)).fontWeight(.semibold).foregroundStyle(palette.fg)
+                            Text("\(Int((slice.seconds / sum * 100).rounded()))%").foregroundStyle(palette.faint)
+                        }
+                        .font(Theme.font(13))
+                        .frame(maxWidth: 300, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.top, 8)
+            }
+        }
+    }
+}
+
+/// "Under which sky": how the hours fell under dawn, day, sunset and night, with the days that ran into sunset or started at dawn.
+struct UnderWhichSkyCard: View {
+    let week: WeekModel
+    let calendar: Calendar
+    @Environment(\.skyPalette) private var palette
+
+    var body: some View {
+        let split = WeekInsights.skySplit(week.items, calendar: calendar)
+        SkyCard {
+            Text("Under which sky").skyEyebrow()
+            SaidText(parts: WeekInsights.skySentence(split, dayNames: WeekInsights.dayNames(week, calendar: calendar)))
+                .padding(.top, 4).padding(.bottom, 8)
+            SkyShareBar(split: split).accessibilityHidden(true)
+            WeekFlowLayout(spacing: 14, lineSpacing: 4) {
+                ForEach(SkyBand.allCases, id: \.self) { band in
+                    let seconds = split.seconds(band)
+                    HStack(spacing: 5) {
+                        WeekSkyGlyph(band: band, size: 13)
+                        Text(Self.name(band)).foregroundStyle(palette.dim)
+                        Text(seconds > 0 ? HoursText.short(seconds) : "none").fontWeight(.semibold).foregroundStyle(palette.fg)
+                    }
+                    .font(Theme.font(13))
+                    .foregroundStyle(palette.dim)
+                    .opacity(seconds > 0 ? 1 : 0.6)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    static func name(_ band: SkyBand) -> String {
+        switch band {
+        case .dawn: "Dawn"
+        case .day: "Day"
+        case .sunset: "Sunset"
+        case .night: "Night"
+        }
+    }
+}
+
+/// The bar of the four skies, each as wide as the time under it, in its own gradient.
+struct SkyShareBar: View {
+    let split: SkySplit
+
+    static func gradient(_ band: SkyBand) -> LinearGradient {
+        func c(_ v: UInt32) -> Color { Color(.sRGB, red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255) }
+        let stops: [Color]
+        switch band {
+        case .dawn: stops = [c(0xF2C3C3), c(0xFFE0C4)]
+        case .day: stops = [c(0x7DB8FF), c(0xB9DCFF)]
+        case .sunset: stops = [c(0x9C4C7C), c(0xEE8A5C)]
+        case .night: stops = [c(0x18214B), c(0x18214B)]
+        }
+        return LinearGradient(colors: stops, startPoint: .leading, endPoint: .trailing)
+    }
+
+    var body: some View {
+        let shown = SkyBand.allCases.filter { split.seconds($0) > 0 }
+        let total = shown.reduce(0) { $0 + split.seconds($1) }
+        GeometryReader { geo in
+            let room = max(geo.size.width - 2 * CGFloat(max(shown.count - 1, 0)), 0)
+            HStack(spacing: 2) {
+                ForEach(shown, id: \.self) { band in
+                    Rectangle().fill(Self.gradient(band)).frame(width: max(total > 0 ? room * split.seconds(band) / total : 0, 3))
+                }
+            }
+        }
+        .frame(height: 10)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+// MARK: Tanks
+
+/// One tank of water per day, lined up with the grid's day columns: its hours in a pill above, "ahead" for days still to
+/// come, today outlined with bubbles. A full tank is ten hours.
+struct WeekTanks: View {
+    let week: WeekModel
+    let now: Date
+    let calendar: Calendar
+    @Environment(\.skyPalette) private var palette
+
+    static let tankHeight: CGFloat = 102
+    static let pillHeight: CGFloat = 26
+
+    var body: some View {
+        let tide = WeekInsights.highTide(week.perDay)
+        HStack(alignment: .top, spacing: 0) {
+            Color.clear.frame(width: WeekGridMetrics.axisWidth, height: 1)
+            ForEach(0..<7, id: \.self) { d in
+                tank(d, high: tide == d).frame(maxWidth: .infinity)
+            }
+        }
+        // A new week fills again.
+        .id(week.start)
+    }
+
+    private func tank(_ d: Int, high: Bool) -> some View {
+        let hours = week.perDay.indices.contains(d) ? week.perDay[d] : 0
+        let date = week.days.indices.contains(d) ? week.days[d] : week.start
+        let ahead = date > now
+        let today = calendar.isDate(date, inSameDayAs: now)
+        // The pill rides above the tank without taking part in the column's width, so the seven tanks stay equal.
+        return WaterTank(fraction: hours / 36000, future: ahead, today: today, bubbles: today && hours > 0, seed: 40 + d,
+                         riseDelay: Double(d) * 0.12)
+            .frame(height: Self.tankHeight)
+            .overlay(alignment: .top) {
+                GeometryReader { proxy in
+                    label(hours: hours, ahead: ahead, today: today, high: high, roomy: proxy.size.width >= 80)
+                        .frame(height: Self.pillHeight)
+                        .fixedSize()
+                        .frame(width: proxy.size.width)
+                        .offset(y: -(Self.pillHeight + 4))
+                }
+            }
+            .padding(.top, Self.pillHeight + 4)
+            .padding(.horizontal, 9)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(WeekInsights.tankVoiceOver(week, day: d, now: now, calendar: calendar))
+    }
+
+    @ViewBuilder private func label(hours: TimeInterval, ahead: Bool, today: Bool, high: Bool, roomy: Bool) -> some View {
+        if ahead {
+            SkyPill(text: "ahead", style: .ahead)
+        } else if hours <= 0 {
+            SkyPill(text: "none", style: .ahead)
+        } else {
+            let text = HoursText.short(hours)
+            let style: SkyPill.Style = high ? .high : .normal
+            if today {
+                SkyPill(text: text, small: roomy ? "so far" : "", style: style)
+            } else {
+                SkyPill(text: text, style: style)
+            }
+        }
+    }
+}
+
+// MARK: The bar of projects
+
+/// The bar of a week's projects, each as wide as its share, with 2 pt gaps, 10 pt tall.
 struct ProjectBar: View {
     let projects: [ProjectTotal]
 
@@ -131,13 +368,14 @@ struct ProjectBar: View {
             let room = max(geo.size.width - 2 * CGFloat(max(shown.count - 1, 0)), 0)
             HStack(spacing: 2) {
                 ForEach(shown, id: \.name) { p in
-                    RoundedRectangle(cornerRadius: 2)
+                    Rectangle()
                         .fill(Palette.c[min(p.colorIndex, 6)])
-                        .frame(width: total > 0 ? room * p.seconds / total : 0)
+                        .frame(width: max(total > 0 ? room * p.seconds / total : 0, 3))
                 }
             }
         }
-        .frame(height: 8)
+        .frame(height: 10)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 
