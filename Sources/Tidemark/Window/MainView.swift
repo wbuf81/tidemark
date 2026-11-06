@@ -62,11 +62,11 @@ private struct MainContent: View {
         }
         // The sky, behind the sidebar and the pane's band, to wherever the pane says its band ends (none for Usage, Names).
         .skyBackdrop()
-        // Under it, the window's own colour; Usage keeps its page.
+        // Under it, the window's own colour.
         .background {
             HStack(spacing: 0) {
                 if state.sidebarShown { palette.surface.frame(width: MainLayout.sidebarWidth) }
-                (state.section == .usage ? Color(nsColor: .windowBackgroundColor) : palette.surface)
+                palette.surface
             }
             .ignoresSafeArea()
         }

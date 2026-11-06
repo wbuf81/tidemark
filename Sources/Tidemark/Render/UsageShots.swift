@@ -5,24 +5,33 @@ import TidemarkCore
 /// Usage: the page's content at the width the main window gives it.
 enum UsageShots: ShotProvider {
     static var section: (title: String, about: String) {
-        ("Usage", "The Usage page on the sky (dawn in light, dusk in dark) at 980 points (the main window's width less its sidebar), its whole height: the headline and its detail, a glass card per plan (what's left, the forecast pie, what the week comes to, the lock, the pace, the 5-hour line) and Claude Code's, then the chosen plan's Week panel (what's left falling, the dashed forecast, the locked hours, the hours used), its pace and its busiest hours. The most urgent plan is chosen unless the state says otherwise. Plan limits are on unless the state says off. The real window, drawn offscreen, is in the window pictures.")
+        ("Usage", "The Usage page under the sky (the day sky in light, the night sky in dark; usage-sky-dawn-sunset the other two, usage-sky-off the sky switched off) at 830 points (a 1000 pt window less its sidebar), its whole height: the headline on the band, the widget's own water card per plan at twice its size with a line under each, Claude Code's card, then the chosen plan's tide (the used water, even pace, the forecast, the lock, the hours used), its pace and its busiest hours. The most urgent plan is chosen unless the state says otherwise. Plan limits are on unless the state says off. The real window, drawn offscreen, is in the window pictures.")
     }
 
     @MainActor static func shots(_ stage: RenderStage) -> [Shot] {
         let s = stage.scenarios
         let (personal, harbor) = (DemoData.personal, DemoData.harbor)
-        func usage(_ state: String, _ about: String, selection: LimitID? = nil, lastWeek: Bool = false, width: CGFloat = 980,
-                   limits: Bool = true, _ make: @escaping RenderMake) -> Shot {
-            Shot(screen: "usage", state: state, about: about) { dark in
+        func usage(_ state: String, _ about: String, selection: LimitID? = nil, lastWeek: Bool = false, width: CGFloat = 830,
+                   limits: Bool = true, look: UsageLook = .byLook, _ make: @escaping RenderMake) -> Shot {
+            Shot(screen: "usage", state: state, about: about, byLook: look == .byLook) { dark in
                 let model = make()
                 model.settings.planLimits = limits
-                return Renderer.picture(RenderUsageScene(model: model, width: width, selection: selection, lastWeek: lastWeek), dark: dark)
+                let sky: RenderSky
+                switch look {
+                case .byLook: sky = .byLook(dark: dark)
+                case .dawnSunset: sky = .band(dark ? .sunset : .dawn)
+                case .off:
+                    sky = .off
+                    model.settings.skyFollowsTime = false
+                }
+                return Renderer.picture(RenderUsageScene(model: model, width: width, selection: selection, lastWeek: lastWeek, sky: sky),
+                                        dark: sky.isDark(fallback: dark))
             }
         }
         /// The widget's moment and numbers, so every picture of a plan reads the same: Personal 58% with room to
         /// spare, Harbor Labs 81% on course to run out Saturday, Claude Code on Harbor Labs.
         let plans: [MockPlan] = [MockPlan.personal.withFable(31), MockPlan.harbor.withFable(6)]
-        let mockup: RenderMake = { stage.mock(plans, mood: nil, claudeCode: harbor) }
+        let mockup: RenderMake = { stage.mock(plans, mood: .tool, claudeCode: harbor) }
         /// The same, with a full week before this one read back from history.
         func withLastWeek(_ make: @escaping RenderMake) -> RenderMake {
             {
@@ -74,22 +83,30 @@ enum UsageShots: ShotProvider {
                 stage.cantRead(.changedShape(details: "usage: unexpected shape at five_hour"))
             }),
             usage("offline", "Nothing could be read: offline", { stage.cantRead(.offline) }),
-            usage("narrow", "At 640 points, the window's smallest: the cards wrap to two a row and the panels stack tighter", width: 640, mockup),
+            usage("narrow", "At 590 points, the window's smallest: the slots wrap to two a row with Claude Code's card under them, and the panels stack", width: 590, mockup),
+            usage("sky-dawn-sunset", "Two plans under dawn (light) and sunset (dark)", look: .dawnSunset, mockup),
+            usage("sky-off", "Two plans with the sky switched off: the plain light and dark", look: .off, mockup),
         ]
     }
 }
 
-/// The Usage page's content at `width`, its whole height, on the sky.
+/// Which sky a Usage picture is drawn under: the day (light) and night (dark), dawn and sunset, or none.
+enum UsageLook { case byLook, dawnSunset, off }
+
+/// The Usage page's content at `width`, its whole height, under `sky`: the window's colour, the sky behind the band, the palette,
+/// no motion.
 struct RenderUsageScene: View {
     @ObservedObject var model: AppModel
     var width: CGFloat
     @StateObject private var chosen = UsageSelection()
     var selection: LimitID?
+    var sky: RenderSky
 
-    init(model: AppModel, width: CGFloat, selection: LimitID?, lastWeek: Bool = false) {
+    init(model: AppModel, width: CGFloat, selection: LimitID?, lastWeek: Bool = false, sky: RenderSky = .band(.day)) {
         self.model = model
         self.width = width
         self.selection = selection
+        self.sky = sky
         let chosen = UsageSelection()
         chosen.org = selection?.org
         if let kind = selection?.kind { chosen.kind = kind }
@@ -99,8 +116,16 @@ struct RenderUsageScene: View {
 
     var body: some View {
         UsageContent(model: model, actions: .none, chosen: chosen)
-            .padding(24)
             .frame(width: width, alignment: .topLeading)
-            .background { TideSky() }
+            .skyBackdrop()
+            .background(UsageSurface())
+            .skyScene(band: sky.band)
+            .environment(\.renderSkyBand, sky.band)
+            .environment(\.renderStyle, .showcase)
     }
+}
+
+private struct UsageSurface: View {
+    @Environment(\.skyPalette) private var palette
+    var body: some View { palette.surface }
 }

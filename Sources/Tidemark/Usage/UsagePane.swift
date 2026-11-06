@@ -33,9 +33,7 @@ struct UsagePane: View {
     var body: some View {
         ScrollView {
             UsageContent(model: model, actions: actions, chosen: chosen)
-                .padding(24)
         }
-        .background { TideSky().ignoresSafeArea() }
         .onAppear { adopt(selectedPlan) }
         .onChange(of: selectedPlan) { _, plan in adopt(plan) }
         .onReceive(chosen.$org) { org in

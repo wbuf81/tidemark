@@ -1,116 +1,124 @@
 import SwiftUI
 import TidemarkCore
 
-/// A glass card over the sky (the mockups' `tdcard` and `tdpanel`): the palette's glass wash, a hairline,
-/// and a firmer edge when it is the selected plan.
-struct GlassCard: ViewModifier {
-    var selected = false
-    var padding: CGFloat = 14
-    @Environment(\.colorScheme) private var scheme
+/// Reds the Usage page adds to the sky's palette (the round 24 mockup): the warm red of a verdict that runs out early, the red of
+/// the lock's words, and the fixed red of the "full" pill and the locked hatch. Light skies take the deep reds, dark ones the pale.
+enum UsageInk {
+    static func verdict(_ tone: ShortVerdict.Tone, _ p: WindowSkyPalette) -> Color {
+        switch tone {
+        case .alert: p.isDark ? hx(0xFFB089) : hx(0xC2410C)
+        case .plain: p.fg
+        case .quiet: p.dim
+        }
+    }
 
-    func body(content: Content) -> some View {
-        let p = TidePalette.for(scheme)
-        let shape = RoundedRectangle(cornerRadius: 14)
-        content
-            .padding(padding)
-            .background(p.glass, in: shape)
-            .overlay(shape.strokeBorder(selected ? p.fg.opacity(0.75) : p.line, lineWidth: selected ? 1.6 : 1))
+    /// The lock's words and the "at your recent pace it fills" line.
+    static func alertText(_ p: WindowSkyPalette) -> Color { p.isDark ? hx(0xFF9C90) : hx(0xC93C30) }
+    /// The "full" pill, the dot at the end of the forecast and the locked hatch.
+    static let fullRed = hx(0xE5483A)
+
+    static func hx(_ value: UInt32, _ alpha: Double = 1) -> Color {
+        Color(.sRGB, red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,
+              blue: Double(value & 0xFF) / 255, opacity: alpha)
     }
 }
 
-extension View {
-    func glassCard(selected: Bool = false, padding: CGFloat = 14) -> some View {
-        modifier(GlassCard(selected: selected, padding: padding))
+/// A sentence of bold and plain runs from Core, in one `Text`.
+func usageText(_ runs: [TextRun], bold: Color, plain: Color) -> Text {
+    runs.reduce(Text("")) { text, run in
+        text + (run.bold ? Text(run.text).fontWeight(.bold).foregroundColor(bold) : Text(run.text).foregroundColor(plain))
     }
 }
 
-/// A small glass button, drawn by hand so it also draws in pictures.
-struct UsageButton: View {
-    let title: String
-    let action: () -> Void
-    @Environment(\.colorScheme) private var scheme
+/// One line on the sky in a glass capsule (the plan's verdict under its card).
+struct UsageGlassPill<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.skyPalette) private var palette
 
     var body: some View {
-        let p = TidePalette.for(scheme)
-        Button(action: action) {
-            Text(title)
-                .font(Theme.font(12.5, .medium))
-                .foregroundStyle(p.fg)
-                .padding(.vertical, 4).padding(.horizontal, 12)
-                .frame(minHeight: 26)
-                .background(p.glass, in: Capsule())
-                .overlay(Capsule().strokeBorder(p.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
+        HStack(spacing: 7) { content }
+            .font(Theme.font(13))
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(palette.glass))
+            .overlay(Capsule().strokeBorder(palette.glassLine, lineWidth: 1))
     }
 }
 
-/// The locked mark: a small square in the red hatch, as the chart's locked stretch.
-struct LockedSwatch: View {
-    var size: CGFloat = 12
-    @Environment(\.colorScheme) private var scheme
+/// The page's switch (the mockup's `.w24sw`): 32 × 19, the thumb white, the track the button colour when on.
+struct UsageSwitch: View {
+    let on: Bool
+    @Environment(\.skyPalette) private var palette
 
     var body: some View {
-        let p = TidePalette.for(scheme)
-        Canvas { ctx, canvas in
-            let rect = Path(roundedRect: CGRect(origin: .zero, size: canvas), cornerRadius: 2)
-            TideHatch.fill(&ctx, region: rect, spacing: 3.4, stripe: 1.3, stripeColor: p.redMark, base: p.redMark.opacity(0.22))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Capsule().fill(on ? palette.button : palette.line)
+            .frame(width: 32, height: 19)
+            .overlay(alignment: on ? .trailing : .leading) {
+                Circle().fill(on && palette.isDark ? palette.buttonInk : Color.white)
+                    .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+                    .frame(width: 15, height: 15).padding(2)
+            }
+            .accessibilityHidden(true)
     }
 }
 
-/// Lays its children in equal columns as many as fit `minWidth`, each row as tall as its tallest card.
-struct CardGrid: Layout {
-    var minWidth: CGFloat = 210
-    var spacing: CGFloat = 12
+/// The plans' slots and Claude Code's card: each slot is 240 pt wide (the widget's card at twice its size) and a row holds as many
+/// as fit; Claude Code's card (marked `usageCodeCard()`) takes what is left of the last row, or a row of its own when under
+/// `codeMin` is left.
+struct UsageSlotsLayout: Layout {
+    var slot: CGFloat = 240
+    var gap: CGFloat = 14
+    var codeMin: CGFloat = 220
 
-    /// Every card in one row at its narrowest: the width when the proposal leaves it open (nil or infinite).
-    private func idealWidth(_ count: Int) -> CGFloat { minWidth * CGFloat(count) + spacing * CGFloat(max(count - 1, 0)) }
+    private struct IsCode: LayoutValueKey { static let defaultValue = false }
 
-    private func columns(_ width: CGFloat, _ count: Int) -> Int {
-        guard width.isFinite else { return max(1, count) }
-        // Clamped in floating point first: a huge finite proposal would trap converting to Int.
-        return max(1, min(count, Int(min(Double(count), ((width + spacing) / (minWidth + spacing)).rounded(.down)))))
-    }
+    static func code(_ view: some View) -> some View { view.layoutValue(key: IsCode.self, value: true) }
 
     private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
-        let n = columns(width, subviews.count)
-        let cell = (width - spacing * CGFloat(n - 1)) / CGFloat(n)
-        var frames: [CGRect] = [], y: CGFloat = 0
-        for start in stride(from: 0, to: subviews.count, by: n) {
-            let row = subviews[start..<min(start + n, subviews.count)]
-            let height = row.map { $0.sizeThatFits(ProposedViewSize(width: cell, height: nil)).height }.max() ?? 0
-            for (i, _) in row.enumerated() {
-                frames.append(CGRect(x: CGFloat(i) * (cell + spacing), y: y, width: cell, height: height))
-            }
-            y += height + spacing
+        var frames = Array(repeating: CGRect.zero, count: subviews.count)
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, rowStart = 0
+        func finishRow(_ end: Int) {
+            for i in rowStart..<end where subviews[i][IsCode.self] { frames[i].size.height = rowHeight }
+            y += rowHeight + gap
+            x = 0; rowHeight = 0; rowStart = end
         }
-        return (frames, max(y - spacing, 0))
+        for (i, sub) in subviews.enumerated() {
+            if sub[IsCode.self] {
+                let room = width - x
+                if x > 0, room < codeMin + gap { finishRow(i) }
+                let w = x > 0 ? width - x : width
+                let h = sub.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+                frames[i] = CGRect(x: x, y: y, width: w, height: h)
+                rowHeight = max(rowHeight, h)
+                finishRow(i + 1)
+            } else {
+                if x > 0, x + slot > width + 0.5 { finishRow(i) }
+                let h = sub.sizeThatFits(ProposedViewSize(width: slot, height: nil)).height
+                frames[i] = CGRect(x: x, y: y, width: slot, height: h)
+                x += slot + gap
+                rowHeight = max(rowHeight, h)
+            }
+        }
+        if rowStart < subviews.count { finishRow(subviews.count) }
+        return (frames, max(y - gap, 0))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? idealWidth(subviews.count)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? (slot * 3 + gap * 2)
         return CGSize(width: width, height: arrange(width, subviews).height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let result = arrange(bounds.width, subviews)
-        for (subview, frame) in zip(subviews, result.frames) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        for (sub, frame) in zip(subviews, result.frames) {
+            sub.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                      proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
     }
 }
 
-/// The text colour for a state's numbers: the state's ink, or the normal ink when fine.
-enum UsageText {
-    static func ink(_ state: PlanState?) -> Color {
-        switch state {
-        case .runsOutEarly: Palette.amberInk
-        case .out: Palette.redInk
-        default: Palette.bright
-        }
-    }
+extension View {
+    /// Marks Claude Code's card in a `UsageSlotsLayout`.
+    func usageCodeCard() -> some View { UsageSlotsLayout.code(self) }
 }
