@@ -17,6 +17,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     private let defaults: UserDefaults
     private var window: NSWindow?
     private var sectionSink: AnyCancellable?
+    private var skySink: AnyCancellable?
 
     var onVisibilityChange: ((Bool) -> Void)?
 
@@ -29,6 +30,18 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         super.init()
         if let saved = defaults.string(forKey: "mainSection").flatMap(MainSection.init(rawValue:)) { state.section = saved }
         sectionSink = state.$section.dropFirst().sink { defaults.set($0.rawValue, forKey: "mainSection") }
+        // The window's light or dark follows the sky (dawn and day light, sunset and night dark) on the app's tick, and when
+        // the switch changes; with the sky off it follows the system again.
+        skySink = model.$now.combineLatest(model.settings.$skyFollowsTime).sink { [weak self] now, follows in
+            MainActor.assumeIsolated { self?.window?.appearance = Self.appearance(skyFollows: follows, now: now) }
+        }
+    }
+
+    /// The appearance the window takes under the sky of `now`: aqua for dawn and day, dark aqua for sunset and night; nil
+    /// (the system's own) with the sky off.
+    static func appearance(skyFollows: Bool, now: Date) -> NSAppearance? {
+        guard let band = SkyBands.current(on: skyFollows, now: now, render: nil) else { return nil }
+        return NSAppearance(named: SkyTime.isLight(band) ? .aqua : .darkAqua)
     }
 
     var isVisible: Bool { window?.isVisible == true }
@@ -43,6 +56,8 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         if let section { state.section = section }
         if let plan { state.plan = plan }
         if state.section != .usage { viewModel.reloadAll() }
+        if !model.settings.demoMode { model.tick() }   // the sky is the clock's, not the last tick's
+        window.appearance = Self.appearance(skyFollows: model.settings.skyFollowsTime, now: model.now)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         if !wasVisible { onVisibilityChange?(true) }
@@ -79,6 +94,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     private func makeWindow() -> NSWindow {
         let window = Self.frame(model: model, actions: actions, section: state.section, state: state,
                                 viewModel: viewModel, copy: copy, onCopy: { [weak self] in self?.copySummary() })
+        window.appearance = Self.appearance(skyFollows: model.settings.skyFollowsTime, now: model.now)
         window.setFrameAutosaveName("Main")
         if !window.setFrameUsingName("Main") { window.center() }
         window.delegate = self
@@ -90,24 +106,40 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     /// A main window at its first size, not yet placed or shown (`--render` draws one offscreen).
     /// Where it goes is remembered by the controller, not here.
+    /// `skyBand` is the moment the picture says it is (nil reads the Mac's clock, as the app does); renders draw still.
     static func frame(model: AppModel, actions: AppActions, section: MainSection,
                       calendar: CalendarStoring = EmptyCalendarStore(), now: @escaping () -> Date = { Date() },
-                      shownDay: Date? = nil) -> NSWindow {
+                      shownDay: Date? = nil, skyBand: SkyBand? = nil) -> NSWindow {
         let state = MainState()
         state.section = section
         let viewModel = CalendarViewModel(store: calendar, settings: model.settings, now: now)
         if let shownDay { viewModel.shownDay = shownDay }
         return frame(model: model, actions: actions, section: section, state: state, viewModel: viewModel,
-                     copy: CopyState(), onCopy: {})
+                     copy: CopyState(), onCopy: {}, render: skyBand.map(Build.band) ?? Build.live)
+    }
+
+    /// How a window is built: for the app, or for a picture (still, under a given band).
+    enum Build {
+        case live
+        case band(SkyBand)
     }
 
     private static func frame(model: AppModel, actions: AppActions, section: MainSection, state: MainState,
-                              viewModel: CalendarViewModel, copy: CopyState, onCopy: @escaping () -> Void) -> NSWindow {
+                              viewModel: CalendarViewModel, copy: CopyState, onCopy: @escaping () -> Void,
+                              render: Build = .live) -> NSWindow {
         let root = MainView(state: state, model: model, calendar: viewModel, copy: copy, actions: actions, onCopy: onCopy)
-        let host = NSHostingController(rootView: root)
+        let view: AnyView
+        switch render {
+        case .live: view = AnyView(root)
+        case .band(let band): view = AnyView(root.environment(\.renderSkyBand, band).environment(\.renderStyle, .showcase))
+        }
+        let host = NSHostingController(rootView: view)
         host.sizingOptions = []   // the window sets the size, not the content
         let window = NSWindow(contentViewController: host)
         window.title = "Tidemark"
+        // The sky runs up under the title bar; the traffic lights sit over it.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 760, height: 520)

@@ -10,8 +10,8 @@ final class MainState: ObservableObject {
     @Published var showReport = false
 }
 
-/// The sidebar and one pane. Drawn with plain stacks (not a split view) so the renders show the
-/// real thing; `scrolls` is false only for renders that want the whole height.
+/// The sidebar and one pane, under the sky of the moment (see `SkyFollower`). Drawn with plain stacks (not a split view) so the
+/// renders show the real thing; `scrolls` is false only for renders that want the whole height.
 struct MainView: View {
     @ObservedObject var state: MainState
     @ObservedObject var model: AppModel
@@ -21,6 +21,29 @@ struct MainView: View {
     var onCopy: () -> Void
     var scrolls = true
     var twentyFourHour = Formatting.prefers24Hour()
+
+    var body: some View {
+        MainContent(state: state, model: model, calendar: calendar, copy: copy, actions: actions, onCopy: onCopy,
+                    scrolls: scrolls, twentyFourHour: twentyFourHour)
+            .followsSky(model: model)
+    }
+}
+
+/// The window's width for the sidebar column.
+enum MainLayout {
+    static let sidebarWidth: CGFloat = 170
+}
+
+private struct MainContent: View {
+    @ObservedObject var state: MainState
+    @ObservedObject var model: AppModel
+    @ObservedObject var calendar: CalendarViewModel
+    @ObservedObject var copy: CopyState
+    let actions: AppActions
+    var onCopy: () -> Void
+    var scrolls: Bool
+    var twentyFourHour: Bool
+    @Environment(\.skyPalette) private var palette
 
     var body: some View {
         HStack(spacing: 0) {
@@ -36,7 +59,16 @@ struct MainView: View {
                 pane
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(state.section == .usage ? Color.clear : Palette.tile)
+        }
+        // The sky, behind the sidebar and the pane's band, to wherever the pane says its band ends (none for Usage, Names).
+        .skyBackdrop()
+        // Under it, the window's own colour; Usage keeps its page.
+        .background {
+            HStack(spacing: 0) {
+                if state.sidebarShown { palette.surface.frame(width: MainLayout.sidebarWidth) }
+                (state.section == .usage ? Color(nsColor: .windowBackgroundColor) : palette.surface)
+            }
+            .ignoresSafeArea()
         }
         .onChange(of: state.section) { _, _ in calendar.reloadAll() }
         .sheet(isPresented: $state.showReport) {

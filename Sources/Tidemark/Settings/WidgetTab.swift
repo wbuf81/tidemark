@@ -94,11 +94,11 @@ struct WidgetTab: View {
         }
     }
 
-    /// The sky and the gentle motion, on every water card (the bar, the strip, the notch and the details card).
+    /// The sky and the gentle motion, on every water card (the bar, the strip, the notch and the details card) and the main window.
     @ViewBuilder private var skyChoices: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Sky follows the time of day", isOn: $settings.skyFollowsTime)
-            Caption("Dawn, day, sunset or night behind the water, with the sun or moon")
+            Caption("Dawn, day, sunset or night behind the water, and over the main window, with the sun or moon")
         }
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Gentle motion when idle", isOn: $settings.idleMotion)
