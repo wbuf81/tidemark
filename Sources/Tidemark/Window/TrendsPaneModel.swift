@@ -11,8 +11,8 @@ final class TrendsPaneModel: ObservableObject {
     let now: () -> Date
 
     /// 8 weeks or 13 (a quarter).
-    @Published var count = 8 { didSet { reload() } }
-    @Published var grouping = TrendGrouping.project { didSet { reload() } }
+    @Published var count = 8 { didSet { if oldValue != count { reload() } } }
+    @Published var grouping = TrendGrouping.project { didSet { if oldValue != grouping { reload() } } }
     @Published private(set) var trends: TrendModel
     /// The row whose chart is open.
     @Published var open: String?
@@ -24,13 +24,29 @@ final class TrendsPaneModel: ObservableObject {
         trends = store.trends(endingWith: now(), count: 8, grouping: .project, weekStart: settings.weekStart, now: now())
     }
 
+    /// For renders: a pane on a trend model made by hand; `reload` leaves it be.
+    init(fixed trends: TrendModel, store: CalendarStoring, settings: Settings, now: @escaping () -> Date) {
+        self.store = store
+        self.settings = settings
+        self.now = now
+        self.trends = trends
+        count = trends.weeks.count
+        fixed = true
+    }
+
+    private var fixed = false
+
     func reload() {
+        if fixed { return }
         trends = store.trends(endingWith: now(), count: count, grouping: grouping, weekStart: settings.weekStart, now: now())
         if let open, !trends.rows.contains(where: { $0.name == open }) { self.open = nil }
     }
 
     var openRow: TrendRow? { open.flatMap { name in trends.rows.first { $0.name == name } } }
 
-    /// The tallest week in any row: every row is drawn on this one scale.
-    var scale: TimeInterval { max(trends.rows.flatMap(\.seconds).max() ?? 0, 1) }
+    /// What the pane says about the weeks shown.
+    var insights: TrendInsights { TrendInsights(model: trends, now: now(), calendar: Calendar.current) }
+
+    /// The water rises again when the period or grouping changes.
+    var riseKey: String { "\(count)-\(grouping.rawValue)" }
 }
