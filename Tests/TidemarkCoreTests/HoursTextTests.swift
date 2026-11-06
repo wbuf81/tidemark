@@ -31,4 +31,12 @@ import Testing
         #expect(d.map(\.value) == ["45"] && d.map(\.unit) == ["m"])
         #expect(HoursText.parts(0).map(\.value) == ["0"])
     }
+
+    @Test func spokenSaysItInWords() {
+        #expect(HoursText.spoken(69600) == "19 hours 20 minutes")
+        #expect(HoursText.spoken(3600) == "1 hour")
+        #expect(HoursText.spoken(3660) == "1 hour 1 minute")
+        #expect(HoursText.spoken(2700) == "45 minutes")
+        #expect(HoursText.spoken(0) == "0 minutes")
+    }
 }

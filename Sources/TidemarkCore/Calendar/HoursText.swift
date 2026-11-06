@@ -20,4 +20,13 @@ public enum HoursText {
         if h == 0 { return [(String(m), "m")] }
         return m == 0 ? [(String(h), "h")] : [(String(h), "h"), (String(format: "%02d", m), "m")]
     }
+
+    /// For VoiceOver: "19 hours 20 minutes", "1 hour", "45 minutes", "0 minutes".
+    public static func spoken(_ seconds: TimeInterval) -> String {
+        let minutes = Int((max(seconds, 0) / 60).rounded(.toNearestOrEven))
+        let h = minutes / 60, m = minutes % 60
+        func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        if h == 0 { return unit(m, "minute") }
+        return m == 0 ? unit(h, "hour") : unit(h, "hour") + " " + unit(m, "minute")
+    }
 }
