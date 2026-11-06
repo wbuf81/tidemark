@@ -15,7 +15,7 @@ jobs:
         macos: ["14", "15"]
     env:
       # Every picture the render draws today.
-      MIN_PNGS: 578
+      MIN_PNGS: 588
     steps:
       - uses: actions/checkout@v4
 
