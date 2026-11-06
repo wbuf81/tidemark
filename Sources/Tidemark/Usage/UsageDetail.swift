@@ -103,7 +103,8 @@ private struct TideCard: View {
     private func explainer(reading: Reading?, showsLast: Bool) -> some View {
         let now = model.now
         let pace = reading.flatMap { PaceReading.make(reading: $0, now: now) }
-        let early = model.state(for: org) == .runsOutEarly
+        // Whether the forecast fills before the reset (a nearly-out plan is red, not "runs out early", but still fills early).
+        let early = model.forecast(for: org)?.fillsBeforeReset ?? false
         let out = (reading?.week ?? 0) >= 100
         let runs = showsLast
             ? [TextRun("The water is what was used. "), TextRun("The dashed diagonal is even pace", bold: true),
