@@ -161,6 +161,34 @@ extension PlanVerdict {
 }
 
 extension UsageCopy {
+    /// What Claude Code is doing, on which plan: "Working on Harbor Labs" (the plan's name bold).
+    public static func codeHeading(mood: CodeMood?, plan: String) -> [TextRun] {
+        let lead: String
+        switch mood {
+        case .tool, .thinking: lead = "Working on "
+        case .permission: lead = "Needs you in "
+        case .done: lead = "Done in "
+        case .idle: lead = "Idle on "
+        case nil: lead = "On "
+        }
+        return [TextRun(lead), TextRun(plan, bold: true)]
+    }
+
+    /// The eyebrow of the tide card: "This week’s tide · Harbor Labs", "Fable limit · Harbor Labs", "5-hour window · Harbor Labs".
+    public static func tideEyebrow(kind: LimitKind, org: String, lastWeek: Bool) -> String {
+        switch kind {
+        case .week: "\(lastWeek ? "Last" : "This") week’s tide · \(org)"
+        case .model(let name): "\(name) limit · \(org)"
+        case .session: "5-hour window · \(org)"
+        }
+    }
+
+    /// The last label of the chart's foot: "resets Sun 9 AM", "reset Sun 9 AM" for last week, "ends 2:20 PM" for a 5-hour window.
+    public static func tideResetLabel(kind: LimitKind, reset: Date, past: Bool, now: Date, formatting: Formatting) -> String {
+        let word = kind == .session ? "ends" : (past ? "reset" : "resets")
+        return "\(word) \(formatting.dayTime(reset, now: now))"
+    }
+
     /// The sentence over the tide chart.
     public static func tideExplainer(kind: LimitKind, name: String, pace: PaceReading?, runsOutEarly: Bool, isOut: Bool,
                                      hasWeek: Bool) -> [TextRun] {

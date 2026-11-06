@@ -322,4 +322,30 @@ import Foundation
         let card = BusiestCard.make(hours: Self.sundayMorning(), formatting: fmt)
         #expect(card.voiceOver == "Use by hour of day this week: busiest from 9 AM to noon. One Sunday morning did most of it: 63% of the week between 9 AM and noon.")
     }
+
+    // MARK: Small words
+
+    @Test func claudeCodeHeadingFollowsItsMood() {
+        func say(_ mood: CodeMood?) -> String { UsageCopy.codeHeading(mood: mood, plan: "Harbor Labs").map(\.text).joined() }
+        #expect(say(.tool) == "Working on Harbor Labs")
+        #expect(say(.thinking) == "Working on Harbor Labs")
+        #expect(say(.permission) == "Needs you in Harbor Labs")
+        #expect(say(.done) == "Done in Harbor Labs")
+        #expect(say(.idle) == "Idle on Harbor Labs")
+        #expect(say(nil) == "On Harbor Labs")
+        #expect(UsageCopy.codeHeading(mood: .tool, plan: "Harbor Labs").filter(\.bold).map(\.text) == ["Harbor Labs"])
+    }
+
+    @Test func tideEyebrowNamesTheLimitAndThePlan() {
+        #expect(UsageCopy.tideEyebrow(kind: .week, org: "Harbor Labs", lastWeek: false) == "This week’s tide · Harbor Labs")
+        #expect(UsageCopy.tideEyebrow(kind: .week, org: "Harbor Labs", lastWeek: true) == "Last week’s tide · Harbor Labs")
+        #expect(UsageCopy.tideEyebrow(kind: .model("Fable"), org: "Harbor Labs", lastWeek: false) == "Fable limit · Harbor Labs")
+        #expect(UsageCopy.tideEyebrow(kind: .session, org: "Harbor Labs", lastWeek: false) == "5-hour window · Harbor Labs")
+    }
+
+    @Test func resetLabelUnderTheChart() {
+        #expect(UsageCopy.tideResetLabel(kind: .week, reset: Self.reset, past: false, now: Self.now, formatting: fmt) == "resets Sun 9 AM")
+        #expect(UsageCopy.tideResetLabel(kind: .week, reset: Self.reset, past: true, now: Self.now, formatting: fmt) == "reset Sun 9 AM")
+        #expect(UsageCopy.tideResetLabel(kind: .session, reset: local(2026, 10, 7, 14, 20), past: false, now: Self.now, formatting: fmt) == "ends 2:20 PM")
+    }
 }
