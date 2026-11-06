@@ -1,6 +1,6 @@
 #!/bin/bash
 # Draws the README's pictures from the render mode (demo data, the fixed render moment) and puts
-# them in docs/images: <name>-light.png, <name>-dark.png, working.gif and click-a-plan.gif.
+# them in docs/images: <name>-light.png, <name>-dark.png, working.gif, click-a-plan.gif, sky-day.gif and social-card.png.
 # Run from anywhere; re-run it after any UI change. No app is launched and nothing is captured from the screen.
 # Needs swift, sips (macOS) and ffmpeg (Homebrew: brew install ffmpeg) for the GIFs.
 set -euo pipefail
@@ -8,9 +8,9 @@ cd "$(dirname "$0")/.."
 
 FFMPEG=${FFMPEG:-$(command -v ffmpeg || echo /opt/homebrew/bin/ffmpeg)}
 OUT=docs/images
-FEATURES="water working battery details usage week report trends notch private"
+FEATURES="water working battery details usage week month trends names report notch private"
 STEPS="step-download step-not-opened step-open-anyway step-reads step-plan-limits step-widget"
-HERO_WIDTH=1960   # pixels: 980 points at 2x
+HERO_WIDTH=2560   # pixels: 1280 points at 2x
 STEP_WIDTH=1760   # pixels: 880 points at 2x
 
 tmp=$(mktemp -d)
@@ -34,6 +34,14 @@ copy() {
 copy hero hero "$HERO_WIDTH"
 for name in $STEPS; do copy "$name" "$name" "$STEP_WIDTH"; done
 for name in $FEATURES; do copy "feature-$name" "feature-$name" "$STEP_WIDTH"; done
+
+# The share card (light only): drawn at 2x, set to 1280 x 640 pixels; GitHub's social preview must stay under 1 MB.
+card="$tmp/readme-share-card-light.png"
+[ -s "$card" ] || { echo "missing $card" >&2; exit 1; }
+cp "$card" "$OUT/social-card.png"
+sips --resampleWidth 1280 "$OUT/social-card.png" >/dev/null
+size=$(stat -f %z "$OUT/social-card.png")
+if [ "$size" -ge 1000000 ]; then echo "social-card.png is $size bytes: GitHub's limit is 1 MB" >&2; exit 1; fi
 
 # The GIFs (light only), each with its own palette, looping forever.
 if [ -x "$FFMPEG" ]; then
@@ -61,6 +69,15 @@ if [ -x "$FFMPEG" ]; then
   "$FFMPEG" -y -loglevel error -f concat -safe 0 -i "$list" \
     -vf "fps=4,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
     -loop 0 "$OUT/click-a-plan.gif"
+  # A day in the sky: dawn, day, sunset, night and dawn again, each 1.8 s with 0.6 s crossfades, 800 pixels wide, 10 fps.
+  # Every clip runs 0.6 s past its turn (the fade into the next); the last, 1.8 s, loops back to the first.
+  sky="$tmp/readme-sky"
+  for name in dawn day sunset night; do [ -s "$sky-$name-light.png" ] || { echo "missing $sky-$name-light.png" >&2; exit 1; }; done
+  "$FFMPEG" -y -loglevel error \
+    -loop 1 -t 2.4 -i "$sky-dawn-light.png" -loop 1 -t 2.4 -i "$sky-day-light.png" -loop 1 -t 2.4 -i "$sky-sunset-light.png" \
+    -loop 1 -t 2.4 -i "$sky-night-light.png" -loop 1 -t 1.8 -i "$sky-dawn-light.png" \
+    -filter_complex "[0][1]xfade=transition=fade:duration=0.6:offset=1.8[a];[a][2]xfade=transition=fade:duration=0.6:offset=3.6[b];[b][3]xfade=transition=fade:duration=0.6:offset=5.4[c];[c][4]xfade=transition=fade:duration=0.6:offset=7.2,fps=10,scale=800:-1:flags=lanczos,split[x][y];[x]palettegen=stats_mode=full[p];[y][p]paletteuse=dither=none" \
+    -loop 0 "$OUT/sky-day.gif"
 else
   echo "ffmpeg not found: skipped the GIFs" >&2
 fi

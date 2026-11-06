@@ -48,13 +48,13 @@ enum ReadmeShots: ShotProvider {
             return Renderer.picture(ReadmeFirstRun(window: image), dark: dark)
         }
         var shots: [Shot] = [
-            shot("hero", "The README's hero: a desktop on the sky with the menu bar's batteries, the main window on Usage (cut under the plan cards) and the widget's water cards beside a Dock, Personal choppy (980 points wide)") { dark in
-                let model = readmePlans(stage, mood: .tool)
-                let window = MainWindowController.frame(model: model, actions: .none, section: .usage)
-                window.setContentSize(NSSize(width: 1180, height: ReadmeHero.windowHeight))
-                guard let image = Offscreen.image(of: window, dark: dark) else { return nil }
-                return Renderer.picture(ReadmeHero(window: image, model: readmePlans(stage, mood: .tool), items: readmeBatteries(), dark: dark)
-                    .environment(\.waterRenderMotion, choppyPeak), dark: dark)
+            shot("hero", "The README's hero (1280 \u{00D7} 600 points): the Week window at sunset (night in the dark picture) with Personal's and Harbor Labs's water cards tilted on the sea, the sun setting behind them (the moon at night)") { dark in
+                guard let window = readmeWeek(stage, band: dark ? .night : .sunset) else { return nil }
+                return Renderer.picture(ReadmeHeroScene(window: window, model: readmePlans(stage, mood: nil), night: dark), dark: true)
+            },
+            shot("share-card", "The share card (1280 \u{00D7} 640 points; light only, the dark file is the same picture): the name and line on the sunset sky, the Trends window tilted on the right, the two water cards on the sea, the sun setting") { _ in
+                guard let trends = readmeTrends(stage, sky: .band(.sunset), dark: true, height: 700) else { return nil }
+                return Renderer.picture(ReadmeShareCard(trends: trends, model: readmePlans(stage, mood: nil)), dark: true)
             },
             shot("step-reads", "First run, step 2 of 4: What Tidemark reads") { firstRun(2, $0) },
             shot("step-plan-limits", "First run, step 3 of 4: Show your plan's limits? with Anthropic's warning") { firstRun(3, $0) },
@@ -85,6 +85,13 @@ enum ReadmeShots: ShotProvider {
                 Renderer.picture(ReadmeClickScene(model: readmePlans(stage, mood: nil), open: open), dark: dark)
             })
         }
+        // sky-day.gif: the Week page's top band under each sky (both looks the same picture, the band decides the colours).
+        for band in [SkyBand.dawn, .day, .sunset, .night] {
+            shots.append(shot("sky-\(band.rawValue)", "sky-day.gif frame: the Week page without its sidebar, from the top to the day tanks, under \(band.rawValue) (light only)") { _ in
+                guard let window = readmeWeek(stage, band: band) else { return nil }
+                return Renderer.picture(ReadmeSkyFrame(window: window), dark: !SkyTime.isLight(band))
+            })
+        }
         // Feature tiles: one size, one gutter, one corner radius and one shadow (`ReadmeTile`); the subject is
         // centred and scaled to fit on the sky.
         func feature(_ name: String, _ about: String, maxScale: CGFloat = 1.6, _ subject: @escaping @MainActor (Bool) -> AnyView) -> Shot {
@@ -94,6 +101,13 @@ enum ReadmeShots: ShotProvider {
         }
         /// A rectangular capture (a window, a pane, a card of ours with square corners) in the tile's corner radius and border.
         func framed<V: View>(_ v: V) -> AnyView { AnyView(v.clipShape(ReadmeTile.shape).overlay(ReadmeTile.shape.strokeBorder(Palette.line, lineWidth: 0.5))) }
+        /// A window tile (880 \u{00D7} 560 points): `rep` draws the real pane under the sky of the look, laid on a soft sky of the same.
+        func tile(_ name: String, _ about: String, width: CGFloat = 700, rep: @escaping @MainActor (Bool) -> NSBitmapImageRep?) -> Shot {
+            shot("feature-\(name)", "Feature tile (880 \u{00D7} 560 points): \(about)") { dark in
+                guard let picture = rep(dark) else { return nil }
+                return Renderer.picture(ReadmeWindowTile(rep: picture, dark: dark, width: width), dark: dark)
+            }
+        }
         shots += [
             feature("water", "the widget's water cards under the sky: sunset in the light picture, a starry night in the dark one; Personal 34% of its 5 hours with the water at 58% of the week, Harbor Labs 12% at 81%, Lighthouse Co out and brimming", maxScale: 2.4) { dark in
                 AnyView(WidgetView(model: stage.mock([.personal, .harbor, .lighthouseOut], mood: nil, week: stage.mockWeek()), actions: .none, width: 376).fixedSize()
@@ -108,29 +122,32 @@ enum ReadmeShots: ShotProvider {
             feature("details", "Harbor Labs's details card: the water header, then the run-out forecast, pace, the week as a line and the busiest hours", maxScale: 1.6) { _ in
                 AnyView(ReadmeDetailsCard(model: readmePlans(stage, mood: nil), orgID: DemoData.harbor.id))
             },
-            feature("usage", "the Usage page, top of the page") { _ in
+            tile("usage", "the Usage page on the sky, the water cards at twice their size, a verdict per plan and this week's tide", rep: { dark in
                 let model = stage.mock([MockPlan.personal.withFable(31), MockPlan.harbor.withFable(6)], mood: nil, claudeCode: DemoData.harbor)
-                return framed(RenderUsageScene(model: model, width: 980, selection: nil)
-                    .frame(height: 580, alignment: .top).clipped())
-            },
-            feature("week", "the Week section") { dark in
-                let model = stage.mock([.personal, .harbor], mood: nil)
-                let window = MainWindowController.frame(model: model, actions: .none, section: .week, calendar: DemoCalendar.store(), now: { stage.now })
-                guard let image = Offscreen.image(of: window, dark: dark) else { return AnyView(EmptyView()) }
-                return AnyView(ReadmeWindowImage(image, width: image.size.width, shadow: false))
-            },
+                let sky = RenderSky.byLook(dark: dark)
+                return Renderer.picture(RenderUsageScene(model: model, width: 830, selection: nil, sky: sky), dark: sky.isDark(fallback: dark))
+            }),
+            tile("week", "the Week window with its sidebar, on the day sky (night sky in the dark tile), the tanks risen", width: 800, rep: { dark in
+                readmeWeek(stage, band: dark ? .night : .day)
+            }),
+            tile("month", "the Month pane: four tide facts, the month as one tide and a pool per day", rep: { dark in
+                let settings = PaneShot.settings(stage)
+                let model = MonthPaneModel(store: DemoCalendar.store(), settings: settings, now: { DemoCalendar.now })
+                return PaneShot.draw(MonthPane(model: model, onOpenWeek: { _ in }), dark: dark, size: NSSize(width: 830, height: 1160), sky: .byLook(dark: dark))
+            }),
+            tile("trends", "the Trends pane: layers of water per project, notes on the chart, and what is rising", rep: { dark in
+                readmeTrends(stage, sky: .byLook(dark: dark), dark: dark, height: 1200)
+            }),
+            tile("names", "the Names & tags pane: explainer cards and the table with colours, chips and hours as water", rep: { dark in
+                let model = NamesPaneModel(store: DemoCalendar.store(), now: { DemoCalendar.now })
+                model.kind = .projects
+                return PaneShot.draw(NamesPane(model: model), dark: dark, size: NSSize(width: 830, height: 1000), sky: .byLook(dark: dark))
+            }),
             feature("report", "the weekly report, written by Claude Code", maxScale: 1.4) { _ in
                 let demo = DemoCalendar.store()
                 let week = demo.week(containing: stage.now.addingTimeInterval(-7 * 86400), weekStart: .monday, now: stage.now)
                 let model = ReportModel(week: week, settings: stage.model().settings, store: demo, actions: .none, now: { stage.now }, tab: .claude, phase: .idle)
                 return framed(ReportCard(model: model).frame(width: 560).background(Palette.tile))
-            },
-            feature("trends", "Trends, eight weeks by project") { dark in
-                let settings = stage.model().settings
-                settings.weekStart = .monday
-                let model = TrendsPaneModel(store: DemoCalendar.store(), settings: settings, now: { DemoCalendar.now })
-                guard let image = readmePane(TrendsPane(model: model, onOpenWeek: { _ in }), size: NSSize(width: 960, height: 300), dark: dark) else { return AnyView(EmptyView()) }
-                return AnyView(ReadmeWindowImage(image, width: image.size.width, shadow: false))
             },
             feature("notch", "the notch at rest (two tiny glasses and their numbers) above the notch open (the same water cards on black), each cut to the screen's corner", maxScale: 1.8) { _ in
                 let model = stage.mock([.personal, .harbor], mood: nil)
@@ -182,6 +199,18 @@ func readmeBatteries() -> [MenuBarBatteries.Item] {
     MenuBarBatteries.make([MenuBarBatteries.Plan(id: "personal", name: "Personal", weekUsed: 58, state: .fine, isOld: false),
                            MenuBarBatteries.Plan(id: "harbor", name: "Harbor Labs", weekUsed: 81, state: .runsOutEarly, isOld: false)],
                           limitsOn: true, names: .names)
+}
+
+/// The Week window with its sidebar under `band`, drawn still with its tanks risen (the same route the window pictures take).
+@MainActor func readmeWeek(_ stage: RenderStage, band: SkyBand) -> NSBitmapImageRep? {
+    let model = stage.demo(stage.scenarios[0])
+    return Renderer.picture(WeekScene(model: model, store: DemoCalendar.store(), now: stage.now, day: nil, skies: (band, band)), dark: !SkyTime.isLight(band))
+}
+
+/// The Trends pane (eight weeks, by project) under `sky`, `height` points tall.
+@MainActor func readmeTrends(_ stage: RenderStage, sky: RenderSky, dark: Bool, height: CGFloat) -> NSBitmapImageRep? {
+    let model = TrendsPaneModel(store: DemoCalendar.store(), settings: PaneShot.settings(stage), now: { DemoCalendar.now })
+    return PaneShot.draw(TrendsPane(model: model, onOpenWeek: { _ in }), dark: dark, size: NSSize(width: 830, height: height), sky: sky)
 }
 
 /// A pane built for real in an offscreen borderless window, so its controls draw.
