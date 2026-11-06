@@ -9,4 +9,26 @@ import Testing
         #expect(HoursText.format(32700) == "9h 05m")
         #expect(HoursText.format(69600) == "19h 20m")
     }
+
+    @Test func shortDropsZeroMinutesAndHoursUnderAnHour() {
+        #expect(HoursText.short(69600) == "19h 20m")
+        #expect(HoursText.short(32700) == "9h 05m")
+        #expect(HoursText.short(64800) == "18h")
+        #expect(HoursText.short(2700) == "45m")
+        #expect(HoursText.short(0) == "0m")
+        #expect(HoursText.short(-5) == "0m")
+    }
+
+    @Test func partsSplitTheDigitsFromTheirUnits() {
+        let a = HoursText.parts(69600)
+        #expect(a.map(\.value) == ["19", "20"])
+        #expect(a.map(\.unit) == ["h", "m"])
+        let b = HoursText.parts(32700)
+        #expect(b.map(\.value) == ["9", "05"])
+        let c = HoursText.parts(64800)
+        #expect(c.map(\.value) == ["18"] && c.map(\.unit) == ["h"])
+        let d = HoursText.parts(2700)
+        #expect(d.map(\.value) == ["45"] && d.map(\.unit) == ["m"])
+        #expect(HoursText.parts(0).map(\.value) == ["0"])
+    }
 }

@@ -84,8 +84,14 @@ public enum SkyMotion {
     /// The one settled moment a still picture shows (renders and Reduce Motion): the glint mid-run, the sway above rest.
     public static let stillTime = 0.35 * glintPeriod
 
+    /// The tide's crest glint: one run along the crest every `crestGlintPeriod`, first after `crestGlintDelay`.
+    public static let crestGlintPeriod = 7.0, crestGlintDelay = 1.6
+    /// A bubble's rise: how long one takes, from 2.2 s to 4.4 s by its `phase` seed (0..<1).
+    public static let bubbleSeconds = (low: 2.2, high: 4.4)
+
     public struct Halo: Equatable, Sendable { public var scale: Double, opacity: Double }
     public struct Glint: Equatable, Sendable { public var x: Double, opacity: Double }
+    public struct Bubble: Equatable, Sendable { public var rise: Double, opacity: Double }
 
     // MARK: Curves
     private static func fraction(_ x: Double) -> Double { x - x.rounded(.down) }
@@ -138,6 +144,30 @@ public enum SkyMotion {
     public static func waveHeight(sway: Double, chop: Double, rate: Double) -> Double {
         let r = min(max(rate, 0), 1)
         return sway * (1 - r) + chop * r
+    }
+
+    /// The glint along a crest `time` seconds in: `x` is how far along it (0 the left end, 1 the right) and `opacity` its
+    /// brightness. It slides over the first 85% of the period (easing in and out), is bright from 8% to 70%, and waits.
+    public static func crestGlint(time: Double) -> Glint {
+        guard time >= crestGlintDelay else { return Glint(x: 0, opacity: 0) }
+        let p = fraction((time - crestGlintDelay) / crestGlintPeriod)
+        let opacity: Double
+        if p < 0.08 { opacity = 0.9 * ease(p / 0.08) }
+        else if p < 0.70 { opacity = 0.9 }
+        else if p < 0.85 { opacity = 0.9 * (1 - ease((p - 0.70) / 0.15)) }
+        else { opacity = 0 }
+        return Glint(x: ease(p / 0.85), opacity: opacity)
+    }
+
+    /// A bubble `time` seconds in, repeating every `period` and `phase` (0..<1) of the way through at time 0: `rise` is how
+    /// far up it has come (0 the foot, 1 the top, speeding up), `opacity` fades in to .75 by 15%, .5 at 85%, then out.
+    public static func bubble(time: Double, period: Double, phase: Double) -> Bubble {
+        let p = fraction(time / max(period, 0.001) + phase)
+        let opacity: Double
+        if p < 0.15 { opacity = 0.75 * p / 0.15 }
+        else if p < 0.85 { opacity = 0.75 - 0.25 * (p - 0.15) / 0.70 }
+        else { opacity = 0.5 * (1 - (p - 0.85) / 0.15) }
+        return Bubble(rise: p * p, opacity: opacity)
     }
 
     public static func brim(time: Double) -> Double { alternate(time, half: brimHalf, from: brimOpacity.low, to: brimOpacity.high) }

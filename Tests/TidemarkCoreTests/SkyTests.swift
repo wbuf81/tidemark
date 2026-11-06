@@ -167,6 +167,45 @@ import Testing
         #expect(near(SkyMotion.waveHeight(sway: 1.2, chop: 2.0, rate: -1), 1.2))
     }
 
+    @Test func theCrestGlintWaitsThenRunsEverySevenSeconds() {
+        #expect(near(SkyMotion.crestGlint(time: 0).opacity, 0))             // before its first run (1.6 s in)
+        #expect(near(SkyMotion.crestGlint(time: 1.6).x, 0))
+        let mid = SkyMotion.crestGlint(time: 1.6 + 0.4 * 7)
+        #expect(near(mid.opacity, 0.9))
+        #expect(mid.x > 0.2 && mid.x < 0.9)
+        let end = SkyMotion.crestGlint(time: 1.6 + 0.9 * 7)                 // past 85%: finished and waiting
+        #expect(near(end.opacity, 0))
+        #expect(near(end.x, 1))
+        let again = SkyMotion.crestGlint(time: 1.6 + 7 + 0.4 * 7)
+        #expect(near(again.x, mid.x) && near(again.opacity, mid.opacity))
+    }
+
+    @Test func theCrestGlintOnlyMovesForward() {
+        var last = -1.0
+        for i in 0..<60 {
+            let x = SkyMotion.crestGlint(time: 1.6 + Double(i) * 0.1).x
+            #expect(x >= last - 1e-9)
+            last = x
+        }
+    }
+
+    @Test func aBubbleRisesAndFades() {
+        #expect(near(SkyMotion.bubble(time: 0, period: 3, phase: 0).opacity, 0))
+        #expect(near(SkyMotion.bubble(time: 0, period: 3, phase: 0).rise, 0))
+        #expect(near(SkyMotion.bubble(time: 0.45, period: 3, phase: 0).opacity, 0.75))      // 15%
+        #expect(near(SkyMotion.bubble(time: 2.55, period: 3, phase: 0).opacity, 0.5))       // 85%
+        let end = SkyMotion.bubble(time: 2.999, period: 3, phase: 0)
+        #expect(end.rise > 0.99 && end.opacity < 0.01)
+        let mid = SkyMotion.bubble(time: 1.5, period: 3, phase: 0)
+        #expect(mid.rise > 0.1 && mid.rise < 0.5)     // speeds up: less than halfway at half the time
+    }
+
+    @Test func aBubblePhaseStartsItPartWayUp() {
+        let a = SkyMotion.bubble(time: 0, period: 3, phase: 0.5)
+        let b = SkyMotion.bubble(time: 1.5, period: 3, phase: 0)
+        #expect(near(a.rise, b.rise) && near(a.opacity, b.opacity))
+    }
+
     @Test func theStillFrameCatchesTheGlintMidRun() {
         let g = SkyMotion.glint(time: SkyMotion.stillTime, travel: 134)
         #expect(g.opacity > 0.5)

@@ -7,4 +7,17 @@ public enum HoursText {
         let minutes = Int((max(seconds, 0) / 60).rounded(.toNearestOrEven))
         return "\(minutes / 60)h " + String(format: "%02dm", minutes % 60)
     }
+
+    /// The big-number way: "19h 20m", "18h" on the hour, "45m" under an hour, "0m" for nothing.
+    public static func short(_ seconds: TimeInterval) -> String {
+        parts(seconds).map { $0.value + $0.unit }.joined(separator: " ")
+    }
+
+    /// `short` split for display: [("19", "h"), ("20", "m")], so the units can be set small beside the digits.
+    public static func parts(_ seconds: TimeInterval) -> [(value: String, unit: String)] {
+        let minutes = Int((max(seconds, 0) / 60).rounded(.toNearestOrEven))
+        let h = minutes / 60, m = minutes % 60
+        if h == 0 { return [(String(m), "m")] }
+        return m == 0 ? [(String(h), "h")] : [(String(h), "h"), (String(format: "%02d", m), "m")]
+    }
 }
