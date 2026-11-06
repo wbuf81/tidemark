@@ -222,14 +222,29 @@ struct WhereItWentCard: View {
     }
 }
 
+/// The sky split of the items last asked about: the week's items are walked hour by hour, so a redraw of the same week reuses it.
+@MainActor
+final class SkySplitCache: ObservableObject {
+    private var items: [WeekItem]?
+    private var value = SkySplit()
+
+    func split(_ new: [WeekItem], calendar: Calendar) -> SkySplit {
+        if let items, items == new { return value }
+        value = WeekInsights.skySplit(new, calendar: calendar)
+        items = new
+        return value
+    }
+}
+
 /// "Under which sky": how the hours fell under dawn, day, sunset and night, with the days that ran into sunset or started at dawn.
 struct UnderWhichSkyCard: View {
     let week: WeekModel
     let calendar: Calendar
     @Environment(\.skyPalette) private var palette
+    @StateObject private var cache = SkySplitCache()
 
     var body: some View {
-        let split = WeekInsights.skySplit(week.items, calendar: calendar)
+        let split = cache.split(week.items, calendar: calendar)
         SkyCard {
             Text("Under which sky").skyEyebrow()
             SaidText(parts: WeekInsights.skySentence(split, dayNames: WeekInsights.dayNames(week, calendar: calendar)))

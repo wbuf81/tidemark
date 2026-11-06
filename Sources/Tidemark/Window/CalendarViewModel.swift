@@ -124,7 +124,7 @@ final class CalendarViewModel: ObservableObject {
             week = store.week(containing: shownDay, weekStart: settings.weekStart, now: at)
             problems = Self.merged(store.problems, week.problems)
         }
-        canUndo = nameUndo.canUndo
+        if canUndo != nameUndo.canUndo { canUndo = nameUndo.canUndo }
     }
 
     /// What every section shows besides its own data: the store's problems and whether there is something to undo. Cheap.
