@@ -43,10 +43,17 @@ import Testing
         for kind in NameKind.allCases {
             rows.append(("nameRows(\(kind.rawValue))", ms { _ = c.nameRows(kind, now: now) }))
         }
-        rows.append(("usualWeek (store, cold)", ms { _ = store.usualWeek(before: week.start, weekStart: .monday, now: now) }))
         let month = c.month(containing: now, weekStart: .monday, now: now)
-        rows.append(("MonthFacts.make (with usualWeek)", ms {
-            _ = MonthFacts.make(month: month, now: now, calendar: newYork) { store.usualWeek(before: $0, weekStart: .monday, now: now) }
+        rows.append(("usualWeek, old way (7 full weeks)", ms { _ = store.slowUsualWeek(before: week.start, weekStart: .monday, now: now) }))
+        let fresh = WeekComputer(sessions: sessions, names: names, reports: [], calendar: newYork, retentionDays: 400, problems: [])
+        rows.append(("usualWeek, new way, cold", ms(1) { _ = fresh.usualWeek(before: week.start, count: 7, weekStart: .monday) }))
+        rows.append(("usualWeek, new way, cached", ms { _ = store.usualWeek(before: week.start, weekStart: .monday, now: now) }))
+        rows.append(("MonthFacts.make, old usual week", ms {
+            _ = MonthFacts.make(month: month, now: now, calendar: newYork) { store.slowUsualWeek(before: $0, weekStart: .monday, now: now) }
+        }))
+        let fresh2 = WeekComputer(sessions: sessions, names: names, reports: [], calendar: newYork, retentionDays: 400, problems: [])
+        rows.append(("MonthFacts.make, new usual week, cold", ms(1) {
+            _ = MonthFacts.make(month: month, now: now, calendar: newYork) { fresh2.usualWeek(before: $0, count: 7, weekStart: .monday) }
         }))
         let trends8 = c.trends(endingWith: now, count: 8, grouping: .project, weekStart: .monday, now: now)
         rows.append(("TrendInsights(8), one body", ms { Self.touch(TrendInsights(model: trends8, now: now, calendar: newYork)) }))
@@ -58,10 +65,24 @@ import Testing
             _ = store.week(containing: now, weekStart: .monday, now: now)
             _ = store.month(containing: now, weekStart: .monday, now: now)
             let m = store.month(containing: now, weekStart: .monday, now: now)
-            _ = MonthFacts.make(month: m, now: now, calendar: newYork) { store.usualWeek(before: $0, weekStart: .monday, now: now) }
+            _ = MonthFacts.make(month: m, now: now, calendar: newYork) { store.slowUsualWeek(before: $0, weekStart: .monday, now: now) }
             _ = store.trends(endingWith: now, count: 8, grouping: .project, weekStart: .monday, now: now)
             _ = store.nameRows(.sessions, now: now)
             _ = store.nameRows(.projects, now: now); _ = store.nameRows(.projects, now: now)
+            // ...and the pane just shown loaded itself again when it appeared (Trends here).
+            _ = store.trends(endingWith: now, count: 8, grouping: .project, weekStart: .monday, now: now)
+        }))
+        // Now: nothing changed, so a click loads nothing (the store's revision and a key are compared); a pane's first show loads
+        // just that pane. Names reads the project rows once instead of three times.
+        rows.append(("sidebar click, now, data unchanged", ms { _ = "\(store.revision)|\(now.timeIntervalSinceReferenceDate)|8|project|monday" }))
+        rows.append(("first show: Week", ms { _ = store.week(containing: now, weekStart: .monday, now: now) }))
+        rows.append(("first show: Month", ms {
+            let m = store.month(containing: now, weekStart: .monday, now: now)
+            _ = MonthFacts.make(month: m, now: now, calendar: newYork) { store.usualWeek(before: $0, weekStart: .monday, now: now) }
+        }))
+        rows.append(("first show: Trends", ms { _ = store.trends(endingWith: now, count: 8, grouping: .project, weekStart: .monday, now: now) }))
+        rows.append(("first show: Names & tags", ms {
+            _ = store.nameRows(.projects, now: now); _ = store.nameRows(.sessions, now: now)
         }))
         var text = "\n--- Tidemark speed benchmark (52 weeks, 80 sessions a week, 6 spans each, 10 projects, 15 tags; median of 5, ms) ---\n"
         for (name, value) in rows { text += name.padding(toLength: 40, withPad: " ", startingAt: 0) + String(format: "%9.2f\n", value) }
