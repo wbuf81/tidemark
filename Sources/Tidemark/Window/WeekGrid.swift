@@ -272,6 +272,24 @@ struct WeekGrid: View {
             return min(measure(item.title), measure(String(item.title.prefix(3)) + "…")) <= room
         }
 
+        /// Two lines only when the longest word (a hyphen ends a piece) fits the text's width; otherwise one line, cut with "…",
+        /// so a word is never broken in the middle.
+        private var canWrap: Bool {
+            guard !small, !narrow else { return false }
+            let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+            let room = width - Self.barWidth - 2 * Self.padding - 1
+            var pieces: [String] = []
+            var current = ""
+            for ch in item.title {
+                if ch == " " { if !current.isEmpty { pieces.append(current) }; current = ""; continue }
+                current.append(ch)
+                if ch == "-" { pieces.append(current); current = "" }
+            }
+            if !current.isEmpty { pieces.append(current) }
+            let longest = pieces.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+            return longest <= room
+        }
+
         var body: some View {
             let tone = Palette.c[min(item.colorIndex, 6)]
             let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -282,7 +300,7 @@ struct WeekGrid: View {
                         Text(item.title)
                             .font(.system(size: fontSize, weight: .semibold))
                             .foregroundStyle(palette.fg)
-                            .lineLimit(small || narrow ? 1 : 2)
+                            .lineLimit(canWrap ? 2 : 1)
                             .truncationMode(.tail)
                         if height >= 56, !narrow {
                             Text(HoursText.short(item.seconds)).font(.system(size: 11.5)).foregroundStyle(palette.dim)

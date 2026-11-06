@@ -15,11 +15,7 @@ struct WeekBandContent<Buttons: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Pane at 700 points or more (652 inside its padding): the month's full name.
-            WidthChoice(threshold: 652) {
-                SkyTitleRow(title: WeekInsights.longRange(week, calendar: calendar)) { buttons }
-                SkyTitleRow(title: WindowCopy.range(week, calendar: calendar)) { buttons }
-            }
+            titleRow
             bigRow.padding(.top, 8)
             if !week.brief.isEmpty {
                 Text(week.brief)
@@ -32,13 +28,44 @@ struct WeekBandContent<Buttons: View>: View {
             }
             if week.sessions > 0 {
                 TwoUp(minColumn: 320, spacing: 12) {
-                    WhereItWentCard(week: week)
+                    if week.projects.contains(where: { $0.seconds > 0 }) { WhereItWentCard(week: week) }
                     UnderWhichSkyCard(week: week, calendar: calendar)
                 }
                 .padding(.top, 14)
             }
             WeekTanks(week: week, now: now, calendar: calendar)
                 .padding(.top, 16)
+        }
+    }
+
+    /// The range with its buttons: the full month names when they fit beside the buttons, else the short form, else the buttons under it.
+    private var titleRow: some View {
+        func heading(_ text: String, lines: Int = 1) -> some View {
+            Text(text)
+                .font(.system(size: 24, weight: .bold))
+                .tracking(-0.24)
+                .foregroundStyle(palette.fg)
+                .lineLimit(lines)
+                .truncationMode(.tail)
+                .accessibilityAddTraits(.isHeader)
+        }
+        let long = WeekInsights.longRange(week, calendar: calendar)
+        let short = WindowCopy.range(week, calendar: calendar)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                heading(long).fixedSize()
+                Spacer(minLength: 12)
+                HStack(spacing: 8) { buttons }.fixedSize()
+            }
+            HStack(spacing: 12) {
+                heading(short).fixedSize()
+                Spacer(minLength: 12)
+                HStack(spacing: 8) { buttons }.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                heading(short, lines: 2)
+                HStack(spacing: 8) { buttons }.fixedSize()
+            }
         }
     }
 
@@ -93,27 +120,6 @@ private struct ZeroHours: View {
 }
 
 // MARK: Layouts that choose by the width they are offered
-
-/// The first of two views when the offered width reaches `threshold`, else the second (the other is not drawn).
-struct WidthChoice: Layout {
-    var threshold: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let chosen = pick(proposal, subviews) else { return .zero }
-        return chosen.sizeThatFits(proposal)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let proposal = ProposedViewSize(width: bounds.width, height: bounds.height)
-        guard let chosen = pick(proposal, subviews) else { return }
-        chosen.place(at: bounds.origin, proposal: proposal)
-    }
-
-    private func pick(_ proposal: ProposedViewSize, _ subviews: Subviews) -> LayoutSubview? {
-        guard subviews.count >= 2 else { return subviews.first }
-        return (proposal.width ?? .infinity) >= threshold ? subviews[0] : subviews[1]
-    }
-}
 
 /// Two views side by side (equal widths and heights) when each gets `minColumn` points, else one above the other.
 struct TwoUp: Layout {
