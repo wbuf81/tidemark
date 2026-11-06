@@ -144,6 +144,20 @@ private struct MonthTide: View {
         return (th - base - fill * (th - base - room)) / th
     }
 
+    /// The water's top edge through the days counted, as fractions of the chart's width and height.
+    private func surface(_ counted: [MonthDay], current: Bool) -> [CGPoint] {
+        let n = CGFloat(max(model.month.weeks.flatMap { $0 }.filter(\.inMonth).count, 1))
+        func x(_ day: CGFloat) -> CGFloat { (day - 0.5) / n * width }
+        var pts: [CGPoint] = [CGPoint(x: 0, y: y((counted.first?.seconds ?? 0) / 3600))]
+        for (i, d) in counted.enumerated() { pts.append(CGPoint(x: x(CGFloat(i + 1)) / width, y: y(d.seconds / 3600))) }
+        if current {
+            pts.append(CGPoint(x: x(CGFloat(counted.count)) / width, y: y(1.2)))
+        } else {
+            pts.append(CGPoint(x: 1, y: pts[pts.count - 1].y))
+        }
+        return pts
+    }
+
     var body: some View {
         let days = model.month.weeks.flatMap { $0 }.filter(\.inMonth)
         let n = CGFloat(max(days.count, 1))
@@ -151,11 +165,8 @@ private struct MonthTide: View {
         let counted = days.filter { model.facts.when == .past || cal.startOfDay(for: $0.date) <= today }
         let current = model.facts.when == .current
         func x(_ day: CGFloat) -> CGFloat { (day - 0.5) / n * width }
-        let hours = counted.map { $0.seconds / 3600 }
-        var pts: [CGPoint] = [CGPoint(x: 0, y: y(hours.first ?? 0))]
-        for (i, h) in hours.enumerated() { pts.append(CGPoint(x: x(CGFloat(i + 1)) / width, y: y(h))) }
+        let pts = surface(counted, current: current)
         let xend = x(CGFloat(counted.count)) / width
-        if current { pts.append(CGPoint(x: xend, y: y(1.2))) } else { pts.append(CGPoint(x: 1, y: pts[pts.count - 1].y)) }
         let back = pts.enumerated().map { i, p in CGPoint(x: p.x, y: min(p.y + (6 + 4 * CGFloat(sin(Double(i) * 1.3))) / th, 1)) }
         let fadeFrom = max((xend * width - 40) / width, 0)
 
@@ -187,22 +198,31 @@ private struct MonthTide: View {
 
     private func labels(counted: [MonthDay], x: (CGFloat) -> CGFloat, n: CGFloat, current: Bool) -> some View {
         let hi = model.facts.highTideDay.flatMap { d in counted.firstIndex { $0.date == d } }
+        let hx = hi.map { x(CGFloat($0 + 1)) } ?? 0, hy = hi.map { y(counted[$0].seconds / 3600) * th } ?? 0
+        let pillWidth = Double(hi.map { 12 + 7.4 * Double(("High tide · " + HoursText.short(counted[$0].seconds)).count) } ?? 0)
+        let pillLeft = hx > 190
+        var avoid: [TideNotePlacement.Rect] = []
+        if hi != nil {
+            let pillX = pillLeft ? Double(hx) - 10 - pillWidth : Double(hx) + 10
+            avoid = [TideNotePlacement.Rect(x: pillX, y: Double(hy) - 13, width: pillWidth, height: 26),
+                     TideNotePlacement.Rect(x: Double(hx) - 6, y: Double(hy) - 6, width: 12, height: 12)]
+        }
+        let slackBox = slackBox(counted, current: current, avoid: avoid)
         return ZStack(alignment: .topLeading) {
             if let hi {
-                let hx = x(CGFloat(hi + 1)), hy = y(counted[hi].seconds / 3600) * th
                 let text = "High tide · " + HoursText.short(counted[hi].seconds)
                 Circle().fill(palette.button).overlay(Circle().stroke(Color.white, lineWidth: 2)).frame(width: 9, height: 9)
                     .position(x: hx, y: hy)
-                if hx > 190 {
+                if pillLeft {
                     HStack(spacing: 0) { Spacer(minLength: 0); SkyPill(text: text, style: .high) }
                         .frame(width: hx - 10).offset(y: hy - 13)
                 } else {
                     SkyPill(text: text, style: .high).offset(x: hx + 10, y: hy - 13)
                 }
             }
-            if let slack = slackSpot(counted) {
+            if let box = slackBox {
                 Text("slack water").font(Theme.font(12.5, .semibold).italic()).foregroundStyle(palette.dim)
-                    .fixedSize().position(x: slack, y: y(0) * th - 19)
+                    .fixedSize().position(x: box.x + box.width / 2, y: box.y + box.height / 2)
             }
             if current {
                 let from = x(CGFloat(counted.count)) + 8
@@ -214,22 +234,24 @@ private struct MonthTide: View {
         .frame(width: width, height: th, alignment: .topLeading)
     }
 
-    /// The first run of days with nothing whose middle is at least 100 pt in from the left (one at the very start would sit
-    /// under the month's edge); the note goes over its middle.
-    private func slackSpot(_ counted: [MonthDay]) -> CGFloat? {
+    /// Over the middle of the first trough (a run of days with nothing) where the whole note clears the water under it and
+    /// the high-tide label; no note when none does.
+    private func slackBox(_ counted: [MonthDay], current: Bool, avoid: [TideNotePlacement.Rect]) -> TideNotePlacement.Rect? {
         let n = CGFloat(max(model.month.weeks.flatMap { $0 }.filter(\.inMonth).count, 1))
         let today = cal.startOfDay(for: model.now())
+        func rested(_ d: MonthDay) -> Bool { d.seconds < 60 && (cal.startOfDay(for: d.date) < today || model.facts.when == .past) }
+        var centers: [Double] = []
         var i = 0
         while i < counted.count {
-            if counted[i].seconds < 60, cal.startOfDay(for: counted[i].date) < today || model.facts.when == .past {
-                var j = i
-                while j + 1 < counted.count, counted[j + 1].seconds < 60, cal.startOfDay(for: counted[j + 1].date) < today || model.facts.when == .past { j += 1 }
-                let mid = (CGFloat(i + j) / 2 + 0.5) / n * width
-                if mid >= 100 { return mid }
-                i = j + 1
-            } else { i += 1 }
+            guard rested(counted[i]) else { i += 1; continue }
+            var j = i
+            while j + 1 < counted.count, rested(counted[j + 1]) { j += 1 }
+            centers.append(Double((CGFloat(i + j) / 2 + 0.5) / n * width))
+            i = j + 1
         }
-        return nil
+        let surface = self.surface(counted, current: current).map { (x: Double($0.x * width), y: Double($0.y * th)) }
+        return TideNotePlacement.place(surface: surface, candidates: centers, size: (width: 82, height: 17),
+                                       chartWidth: Double(width), avoid: avoid)
     }
 
     private var monthName: String {
