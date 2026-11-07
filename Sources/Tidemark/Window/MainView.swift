@@ -46,6 +46,7 @@ private struct MainContent: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
+        let _ = ViewCount.hit("MainContent")
         HStack(spacing: 0) {
             if state.sidebarShown {
                 Sidebar(model: model, section: $state.section, plan: $state.plan)

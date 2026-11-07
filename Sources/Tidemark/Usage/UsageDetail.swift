@@ -13,6 +13,7 @@ struct UsageDetail: View {
     private var kinds: [LimitKind] { summary.limits.filter { $0.id.org == org.id }.map(\.id.kind) }
 
     var body: some View {
+        let _ = ViewCount.hit("UsageDetail")
         // A limit that went away (a hidden model's) falls back to the week.
         let kind = kinds.contains(chosen.kind) ? chosen.kind : .week
         VStack(alignment: .leading, spacing: 12) {
@@ -57,6 +58,7 @@ private struct TideCard: View {
     }
 
     var body: some View {
+        let _ = ViewCount.hit("TideCard")
         let now = model.now, f = model.formatting
         let raw = model.latest[org.id]
         let reading = raw?.adjusted(to: now)
@@ -174,6 +176,7 @@ private struct PaceCardView: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
+        let _ = ViewCount.hit("PaceCard")
         let now = model.now
         let card = PaceCard.make(reading: reading, forecast: model.forecast(for: org), now: now, formatting: model.formatting,
                                  thresholds: model.settings.thresholds)
@@ -246,6 +249,7 @@ private struct BusiestCardView: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
+        let _ = ViewCount.hit("BusiestCard")
         let hours = HourlyUse.measuredBusiest(reading: reading, history: model.history, now: model.now, count: 24 * 7)
         let card = BusiestCard.make(hours: hours, formatting: model.formatting)
         UsageCard {
