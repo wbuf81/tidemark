@@ -130,13 +130,6 @@ import Testing
         return times.sorted()[times.count / 2]
     }
 
-    static func counted(_ body: () -> Void) -> String {
-        ViewCount.hits = [:]
-        body()
-        let list = ViewCount.hits.sorted { $0.key < $1.key }.map { "\($0.key)×\($0.value)" }.joined(separator: " ")
-        return list.isEmpty ? "none" : list
-    }
-
     @Test func table() {
         var rows: [(String, String)] = []
         let progress = ProcessInfo.processInfo.environment["TIDEMARK_BENCH_OUT"].map { $0 + ".progress" }
@@ -148,7 +141,7 @@ import Testing
             }
         }
         func add(_ name: String, _ ms: Double) { log(name, String(format: "%9.2f", ms)) }
-        let only = ProcessInfo.processInfo.environment["TIDEMARK_BENCH_ONLY"]
+        let only = ProcessInfo.processInfo.environment["TIDEMARK_BENCH_ONLY"].flatMap { $0 == "all" ? nil : $0 }
         func want(_ part: String) -> Bool { only == nil || only == part }
         let settings = Self.settings()
         let model = Self.usageModel(settings: settings)
@@ -207,9 +200,6 @@ import Testing
             names.calendar.namesPane.setName("Renamed \(n)", row: row)
             names.settle()
         })
-        log("  (bodies for one rename)", Self.counted {
-            names.calendar.namesPane.setName("Renamed again", row: names.calendar.namesPane.rows[5]); names.settle()
-        })
 
         names.dispose()
         }
@@ -238,27 +228,11 @@ import Testing
         } / 2)
         usage.state.plan = ViewBench.orgs()[0].id
         usage.settle()
-        if let chosen = UsageSelection.current {
-            add("Usage: limit tab Week -> model -> 5 hours", Self.ms(5) {
-                chosen.kind = .model("Fable"); usage.settle()
-                chosen.kind = .session; usage.settle()
-                chosen.kind = .week; usage.settle()
-            } / 3)
-            add("Usage: Now -> Last week -> Now", Self.ms(5) {
-                chosen.lastWeek = true; usage.settle()
-                chosen.lastWeek = false; usage.settle()
-            } / 2)
-        }
         let tides = usage
         _ = tides
         add("Usage: one app tick (now changes)", Self.ms { model.tick(); usage.settle() })
-        log("  (bodies for one tick)", Self.counted { model.tick(); usage.settle() })
         var mood = true
         add("Usage: one Claude Code mood change", Self.ms {
-            mood.toggle()
-            model.sessionsChanged([LiveSession(pid: getpid(), mood: mood ? .thinking : .tool, time: Date())]); usage.settle()
-        })
-        log("  (bodies for one mood change)", Self.counted {
             mood.toggle()
             model.sessionsChanged([LiveSession(pid: getpid(), mood: mood ? .thinking : .tool, time: Date())]); usage.settle()
         })
@@ -272,8 +246,6 @@ import Testing
             }
             model.ingest(UsageRound.Outcome(readings: r, failures: []), claudeCodeOrg: orgs[0].id, at: t); usage.settle()
         })
-        log("  (bodies for one ambient tick, Usage)", Self.counted { AmbientClock.current?.bump(); usage.settle() })
-        add("Usage: one ambient tick", Self.ms { AmbientClock.current?.bump(); usage.settle() })
 
         usage.dispose()
         // A calendar pane on screen: the app tick, a poll and a mood change reach it too.
@@ -281,7 +253,6 @@ import Testing
         week.settle(); week.settle()
         add("Week: idle settle (noise floor)", Self.ms { week.settle() })
         add("Week: one app tick", Self.ms { model.tick(); week.settle() })
-        log("  (bodies for one tick, Week)", Self.counted { model.tick(); week.settle() })
         add("Week: one mood change", Self.ms {
             mood.toggle()
             model.sessionsChanged([LiveSession(pid: getpid(), mood: mood ? .thinking : .tool, time: Date())]); week.settle()
@@ -294,17 +265,13 @@ import Testing
             }
             model.ingest(UsageRound.Outcome(readings: r, failures: []), claudeCodeOrg: orgs[0].id, at: t); week.settle()
         })
-        add("Week: one ambient tick", Self.ms { AmbientClock.current?.bump(); week.settle() })
-        log("  (bodies for one ambient tick, Week)", Self.counted { AmbientClock.current?.bump(); week.settle() })
         week.dispose()
         let nm = rig(.names); nm.settle(); nm.settle()
         add("Names: one app tick", Self.ms { model.tick(); nm.settle() })
-        log("  (bodies for one tick, Names)", Self.counted { model.tick(); nm.settle() })
         add("Names: one mood change", Self.ms {
             mood.toggle()
             model.sessionsChanged([LiveSession(pid: getpid(), mood: mood ? .thinking : .tool, time: Date())]); nm.settle()
         })
-        add("Names: one ambient tick", Self.ms { AmbientClock.current?.bump(); nm.settle() })
 
         nm.dispose()
         }

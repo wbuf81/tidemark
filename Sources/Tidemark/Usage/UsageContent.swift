@@ -48,7 +48,6 @@ struct UsageContent: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
-        let _ = ViewCount.hit("UsageContent")
         let s = summary
         VStack(alignment: .leading, spacing: 0) {
             SkyBandHeader(name: "usage") { band(s) }
@@ -228,7 +227,6 @@ private struct UsageSlots: View {
     @Environment(\.renderStyle) private var renderStyle
 
     var body: some View {
-        let _ = ViewCount.hit("UsageSlots")
         let shown = UsageContent.shownOrg(model, chosen: chosen.org)?.id
         let code = model.orgs.first { $0.id == model.claudeCodeOrg }
         UsageSlotsLayout {

@@ -28,7 +28,6 @@ struct Sidebar: View {
     }
 
     var body: some View {
-        let _ = ViewCount.hit("Sidebar")
         VStack(alignment: .leading, spacing: 2) {
             ForEach(MainSection.allCases, id: \.self) { item in
                 row(selected: current == .section(item)) {

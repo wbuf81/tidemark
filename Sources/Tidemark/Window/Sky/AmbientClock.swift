@@ -10,9 +10,6 @@ final class AmbientClock: ObservableObject {
     private var timer: Timer?
 
     var isRunning: Bool { timer != nil }
-    nonisolated(unsafe) static weak var current: AmbientClock?
-    init() { Self.current = self }
-    func bump() { time = Date().timeIntervalSinceReferenceDate }
 
     func run(_ on: Bool) {
         if on == isRunning { return }
@@ -65,9 +62,6 @@ struct AmbientTimeline<Content: View>: View {
         @ObservedObject var clock: AmbientClock
         let content: (Double) -> Content
 
-        var body: some View {
-            let _ = ViewCount.hit("AmbientLayer")
-            content(clock.time)
-        }
+        var body: some View { content(clock.time) }
     }
 }

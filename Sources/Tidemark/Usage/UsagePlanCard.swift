@@ -20,7 +20,6 @@ struct UsageSlot: View {
     static let cardHeight: CGFloat = 82
 
     var body: some View {
-        let _ = ViewCount.hit("UsageSlot")
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 8) {
                 card
@@ -76,7 +75,6 @@ struct UsageCodeCard: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
-        let _ = ViewCount.hit("UsageCodeCard")
         SkyCard {
             Text("Claude Code").skyEyebrow()
             HStack(spacing: 9) {

@@ -22,7 +22,6 @@ private struct NamesView: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
-        let _ = ViewCount.hit("NamesView")
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SkyBandHeader(name: "names") { band }
@@ -319,7 +318,6 @@ private struct NameRowView: View, Equatable {
     }
 
     var body: some View {
-        let _ = ViewCount.hit("NameRow")
         if wide {
             NamesColumns(showsHide: row.kind == .projects) {
                 nameColumn
