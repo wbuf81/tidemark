@@ -9,8 +9,10 @@ docs/manual-checks.md
 docs/images/*-light.png
 docs/images/*-dark.png
 docs/images/README-pictures.txt
-docs/images/widget-status.gif
+docs/images/working.gif
 docs/images/click-a-plan.gif
+docs/images/sky-day.gif
+docs/images/social-card.png
 .github/**
 .githooks/**
 Package.swift

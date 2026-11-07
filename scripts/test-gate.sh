@@ -108,7 +108,7 @@ real="$work/real"; : > "$work/empty.txt"
 if (cd "$root" && "$export_sh" HEAD "$real") >/dev/null 2>&1; then
   if "$gate" "$real" "$work/empty.txt" >"$work/real.log" 2>&1; then pass "gate passes on an export of HEAD"
   else fail "gate passes on an export of HEAD"; sed 's/^/     /' "$work/real.log"; fi
-  ls "$real"/docs/images/*.jpg "$real"/docs/images/*.gif >/dev/null 2>&1 && fail "export of HEAD has no old pictures" || pass "export of HEAD has no old pictures"
+  ls "$real"/docs/images/*.jpg "$real"/docs/images/widget-status.gif >/dev/null 2>&1 && fail "export of HEAD has no old pictures" || pass "export of HEAD has no old pictures"
 else fail "export of HEAD runs"; fi
 
 if [ "$fails" -eq 0 ]; then echo "All gate tests passed."; else echo "$fails gate test(s) failed."; exit 1; fi

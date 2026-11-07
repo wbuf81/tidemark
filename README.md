@@ -1,10 +1,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img src="docs/images/hero-light.png" width="960" alt="Tidemark on a desktop: a battery per plan in the menu bar, the Usage page in its window, and a card of water for each plan beside the Dock, Personal's water choppy because Claude Code is working on it.">
+  <img src="docs/images/hero-light.png" width="960" alt="Tidemark at sunset: the Week page of its window under a purple-orange sky, each day a tank of water, and two cards of water for its plans floating on the sea, the sun setting behind them (a starry night with the moon in dark mode).">
 </picture>
 
-<p align="center"><b>Your week with Claude Code, and your plan's limits, at the edge of your Mac's screen.</b></p>
-<p align="center">A card of water for each plan beside your Dock, a battery for each in the menu bar, the details a click away, and a calendar of your week that writes your weekly report.</p>
+<p align="center"><b>Your Claude Code week, and your plans' limits, as a tide under a sky that follows your clock.</b></p>
+<p align="center">A card of water for each plan beside your Dock, a battery for each in the menu bar, and a window that turns your week into tides: what you built, when, under which sky, and what's rising.</p>
 
 <p align="center">
   <a href="#get-started"><img src="https://img.shields.io/badge/macOS-14%2B-5b6470" alt="macOS 14+"></a>
@@ -14,11 +14,25 @@
   <a href="#cost"><img src="https://img.shields.io/badge/Free-no%20account%2C%20no%20server-2e9a48" alt="Free: no account, no server"></a>
 </p>
 
-<p align="center"><b><a href="#what-it-does">What it does</a> · <a href="#see-it-move">See it move</a> · <a href="#how-it-works">How it works</a> · <a href="#get-started">Get started</a> · <a href="#questions">Questions</a> · <a href="#privacy">Privacy</a></b></p>
+<p align="center"><b><a href="#new-in-11-the-window-under-the-sky">New in 1.1</a> · <a href="#what-it-does">What it does</a> · <a href="#see-it-move">See it move</a> · <a href="#how-it-works">How it works</a> · <a href="#get-started">Get started</a> · <a href="#questions">Questions</a> · <a href="#privacy">Privacy</a></b></p>
 
 <p align="center"><a href="https://github.com/wbuf81/tidemark/releases/latest"><b>Download for Mac</b></a></p>
 
 <p align="center"><sub>An independent app for people who use Claude Code. Not made by Anthropic.</sub></p>
+
+## New in 1.1: the window under the sky
+
+<p align="center">
+  <img src="docs/images/sky-day.gif" width="800" alt="The Week page fading from dawn (a peach sky with a low sun) to day (pale blue, high sun) to sunset (purple into orange) to night (navy, stars and a crescent moon), its tanks of water taking each sky's colours.">
+</p>
+<p align="center"><sub>Dawn, day, sunset, night: the whole window takes the sky of the moment, like the widget. (Settings → Widget → <i>Sky follows the time of day</i> turns it off.)</sub></p>
+
+- **Week** tells you what your week meant: where the hours went, under which sky you worked, and how it compares with a usual week. Each day is a tank of water; the calendar's evening hours glow like a sunset.
+- **Month** is one tide: your high tide, your biggest week, your longest run of days and your slack water (the days you rested).
+- **Trends** stacks your projects as layers of water and tells you what's rising, what's steady, and whether you're a morning person.
+- **Usage** borrows your widget's own water cards, and draws the week as a tide with *even pace* to stay under.
+- **Names & tags** explains itself: rename, tag and hide, with an example of each.
+- **It's quick:** pages open the moment you click them.
 
 ## What it does
 
@@ -44,6 +58,42 @@
   <tr>
     <td width="50%" valign="top">
       <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-week-dark.png">
+        <img src="docs/images/feature-week-light.png" alt="The Week page under a day sky: 19h 20m so far, already past a usual week, where the hours went and under which sky, a tank of water for each day, and the calendar.">
+      </picture>
+      <br><b>Your week, and what it meant</b><br>
+      Every Claude Code session and Cowork task on a calendar, with the commits each made. Above it: the week in one sentence, where the hours went, whether you worked into sunset, and how it compares with a usual week. Copy it as a picture for your weekly update.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-month-dark.png">
+        <img src="docs/images/feature-month-light.png" alt="The Month page: 72h 30m in October so far, four tide facts (high tide, biggest week, longest run, slack water), the month as one tide, and every day as a pool of water.">
+      </picture>
+      <br><b>The month as one tide</b><br>
+      Busy days rise, weekends drop to slack water. Four tide facts teach you something about your month, and every day is a pool: the deeper, the longer the day.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-trends-dark.png">
+        <img src="docs/images/feature-trends-light.png" alt="Trends: a usual week of 18h 50m, eight weeks as stacked layers of water by project with notes for the biggest and quiet weeks, and cards for what is rising and what dominates.">
+      </picture>
+      <br><b>Trends that explain themselves</b><br>
+      Eight weeks or a quarter as layers of water, one colour per project. It says what's rising, what's steady, what takes the biggest share and when in the day you work. Click a project for its own tide.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-usage-dark.png">
+        <img src="docs/images/feature-usage-light.png" alt="Usage: Harbor Labs runs out Saturday afternoon; each plan as a big water card with its verdict; this week as a tide with the even-pace diagonal, the forecast and the locked hours.">
+      </picture>
+      <br><b>Usage, with the answer first</b><br>
+      The headline says it, like <i>Harbor Labs runs out Saturday afternoon</i>. Then each plan's water card, the week as a tide with <i>even pace</i> to stay under, your pace and your busiest hours.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-battery-dark.png">
         <img src="docs/images/feature-battery-light.png" alt="The menu bar with two batteries: Personal 42% left, Harbor Labs 19% left in amber.">
       </picture>
@@ -62,22 +112,12 @@
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-usage-dark.png">
-        <img src="docs/images/feature-usage-light.png" alt="The Usage page on the sky: “Harbor Labs runs out Saturday afternoon”, a card per plan, and the week's chart.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-names-dark.png">
+        <img src="docs/images/feature-names-light.png" alt="Names & tags: six projects, three cards explaining rename, tag and hide titles, and the table with colours, tag chips and hours as water.">
       </picture>
-      <br><b>Usage, with the answer first</b><br>
-      The headline says it, like <i>Harbor Labs runs out Saturday afternoon</i>. Then a card per plan, the week's chart, your pace, your busiest hours and last week.
+      <br><b>Names and tags</b><br>
+      Call projects and sessions what you'd say out loud, tag them for Trends, move sessions between projects, and hide a project's titles from your pictures and reports.
     </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-week-dark.png">
-        <img src="docs/images/feature-week-light.png" alt="The week calendar: Monday to Sunday with each Claude Code session and Cowork task as a block, the hours, sessions, commits and projects above.">
-      </picture>
-      <br><b>Your week as a calendar</b><br>
-      Every Claude Code session and Cowork task on a calendar, with the commits each one made. Copy it as a picture for your weekly update.
-    </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-report-dark.png">
@@ -85,14 +125,6 @@
       </picture>
       <br><b>A three-line weekly report</b><br>
       Ready when you open it: plain, from your week's numbers, or written by your own Claude Code.
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-trends-dark.png">
-        <img src="docs/images/feature-trends-light.png" alt="Trends: one row per project over eight weeks, every row on one scale.">
-      </picture>
-      <br><b>Trends, names and tags</b><br>
-      Hours by project or by tag, week after week. Rename sessions and projects, tag them, and keep personal ones private.
     </td>
   </tr>
   <tr>
@@ -204,6 +236,12 @@ Not officially. Anthropic hasn't approved apps reading claude.ai with your sign-
 
 **Why does the menu bar say 42% when the widget says 58%?**
 The battery shows what's left of the week, like your Mac's battery. The widget's small <i>7d</i> number, and its water, show how much of the week you've used. Its big number is your 5 hours. Same plan, same reading.
+
+**Why did the window turn dark at 5 PM?**
+The window follows the sky, like the widget: light at dawn and by day, dark at sunset and at night. Turn off Settings → Widget → <i>Sky follows the time of day</i> to have it follow your Mac's light or dark look instead.
+
+**What's the dashed diagonal on Usage?**
+Even pace: using a plan evenly from one reset to the next. Stay under it and the week lasts; above it, the plan fills early, and the chart shows when.
 
 **What do the red stripes mean?**
 In a plan's details and the Usage chart, time you'd be locked out: if you keep your current pace, the plan runs out before it resets, and the stripes are the hours from then to the reset.

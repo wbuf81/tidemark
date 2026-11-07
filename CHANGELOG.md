@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.0
+
+- The window lives under the sky. Like the widget, it follows the time of day: light at dawn and by day, dark at sunset
+  and at night, with the sun or moon, stars and the water in the sky's colours. Settings → Widget → Sky follows the time of
+  day turns it off, and the window then follows your Mac's light or dark look.
+- Week: the hours in big numbers, your pace against a usual week, a one-sentence brief, Where it went, Under which sky you
+  worked, a tank of water for each day, the calendar washed by its sky and a now line.
+- Month: the month as one tide, four tide facts (high tide, biggest week, longest run, slack water) and a pool of water
+  for every day.
+- Trends: your projects as layers of water, a usual week line, notes on the chart, hover a week to see what was in it,
+  Rising, Steady and Biggest share, When you work, words for each project, and one project's own tide.
+- Usage: the widget's water cards at twice the size, a verdict for each plan, the Claude Code card, this week's tide with
+  even pace and the forecast, your pace and your busiest hours.
+- Names & tags: cards that explain rename, tag and hide, colours that match across tabs, tag chips and hours as water.
+- Quicker: a page loads only when you open it and again only when something it shows changed, the usual week is kept,
+  one shared clock runs the window's motion, and hovering redraws only the part under the mouse.
+- Fixes: the tide sentence for a plan that is nearly out, crowded day labels and the slack water label.
+- The README and its pictures show the 1.1 window, and there is a share card for the repository.
+
 ## 1.0.3
 
 - A new look for the widget: each plan is a card of water. The water is how much of the week you've used, the big
