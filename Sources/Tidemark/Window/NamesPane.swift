@@ -22,6 +22,7 @@ private struct NamesView: View {
     @Environment(\.skyPalette) private var palette
 
     var body: some View {
+        let _ = ViewCount.hit("NamesView")
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SkyBandHeader(name: "names") { band }
@@ -81,14 +82,10 @@ private struct NamesView: View {
                 Text(message).font(Theme.font(12.5)).foregroundStyle(Palette.redInk).padding(.bottom, 8)
             }
             NamesHeads(kind: model.kind)
-            ForEach(rows) { row in
-                NameRowView(model: model, row: row, longest: longest,
-                            colour: Palette.c[NamesCopy.colourIndex(row, ranks: model.projectRanks)])
-                if let message = model.errors[row.id] {
-                    Text(message).font(Theme.font(12.5)).foregroundStyle(Palette.redInk)
-                        .padding(.bottom, 8).accessibilityLabel(message)
-                }
-                Rectangle().fill(palette.line).frame(height: 1)
+            // One choice of layout for every row (they all need the same width), and only the rows on screen are built.
+            ViewThatFits(in: .horizontal) {
+                rowList(wide: true, longest: longest).frame(minWidth: NamesColumns.minimum)
+                rowList(wide: false, longest: longest)
             }
             VStack(alignment: .leading, spacing: 6) {
                 if let message = model.errors["names"] {
@@ -100,6 +97,23 @@ private struct NamesView: View {
             .padding(.top, 12)
         }
         .padding(EdgeInsets(top: 18, leading: 24, bottom: 24, trailing: 24))
+    }
+
+    private func rowList(wide: Bool, longest: TimeInterval) -> some View {
+        let book = model.book, known = model.knownProjects, ranks = model.projectRanks
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(rows) { row in
+                NameRowView(model: model, row: row, longest: longest, wide: wide, known: known,
+                            subline: PanesCopy.subline(row, book: book),
+                            colour: Palette.c[NamesCopy.colourIndex(row, ranks: ranks)])
+                    .equatable()
+                if let message = model.errors[row.id] {
+                    Text(message).font(Theme.font(12.5)).foregroundStyle(Palette.redInk)
+                        .padding(.bottom, 8).accessibilityLabel(message)
+                }
+                Rectangle().fill(palette.line).frame(height: 1)
+            }
+        }
     }
 
     @ViewBuilder private var ruleBar: some View {
@@ -288,15 +302,25 @@ private struct NamesHeads: View {
     }
 }
 
-private struct NameRowView: View {
-    @ObservedObject var model: NamesPaneModel
+private struct NameRowView: View, Equatable {
+    /// Not observed: the row is drawn from the values it is given, and redrawn only when they change.
+    let model: NamesPaneModel
     let row: NameRow
     let longest: TimeInterval
+    /// Wide enough for the five columns; otherwise the fields stack.
+    let wide: Bool
+    let known: [String]
+    let subline: String?
     let colour: Color
     @Environment(\.skyPalette) private var palette
 
+    static func == (a: NameRowView, b: NameRowView) -> Bool {
+        a.row == b.row && a.longest == b.longest && a.wide == b.wide && a.known == b.known && a.subline == b.subline && a.colour == b.colour
+    }
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
+        let _ = ViewCount.hit("NameRow")
+        if wide {
             NamesColumns(showsHide: row.kind == .projects) {
                 nameColumn
                 tags
@@ -306,6 +330,7 @@ private struct NameRowView: View {
             }
             .frame(minWidth: NamesColumns.minimum)
             .padding(.vertical, 10)
+        } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 12) {
                     nameColumn
@@ -331,7 +356,7 @@ private struct NameRowView: View {
                     model.setName($0 == row.key ? "" : $0, row: row)
                 }
                 .help(shown.isEmpty ? row.key : shown)
-                if let line = PanesCopy.subline(row, book: model.book) {
+                if let line = subline {
                     Text(line).font(Theme.font(12)).foregroundStyle(palette.faint).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -345,7 +370,7 @@ private struct NameRowView: View {
     }
 
     private var project: some View {
-        ProjectField(row: row, known: model.knownProjects) { model.setProject($0, row: row) }
+        ProjectField(row: row, known: known) { model.setProject($0, row: row) }
     }
 
     private var hide: some View {
