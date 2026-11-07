@@ -20,13 +20,20 @@ struct UsageContent: View {
     }
 
     private var summary: UsageSummary {
-        let states = Dictionary(uniqueKeysWithValues: model.orgs.compactMap { org in model.state(for: org).map { (org.id, $0) } })
-        return UsageSummary.make(UsageInput(
-            orgs: model.orgs, latest: model.latest, history: model.history, states: states,
-            claudeCodeOrg: model.claudeCodeOrg, adviceTarget: model.advice?.target, signedIn: model.signedIn,
-            limitsOff: model.limitsOff, orgProblems: model.orgProblems, showModelLimits: settings.showModelRows,
-            showSessionLimits: settings.showSessionRows, thresholds: settings.thresholds, now: model.now,
-            formatting: model.formatting))
+        // Worked out once per moment: choosing a plan or a tab redraws this page without reading the history again.
+        let problems = model.orgProblems.keys.sorted().map { "\($0)=\(model.orgProblems[$0]!)" }
+        let key = ["usage-summary", model.orgs.map { "\($0.id)=\($0.name)" }.joined(separator: ","), model.claudeCodeOrg ?? "-",
+                   model.advice.map { "\($0.target.id)=\($0.target.name)" } ?? "-", "\(model.signedIn)", "\(model.limitsOff)", problems.joined(separator: ","),
+                   "\(settings.showModelRows)", "\(settings.showSessionRows)"].joined(separator: "|")
+        return model.derived(key) {
+            let states = Dictionary(uniqueKeysWithValues: model.orgs.compactMap { org in model.state(for: org).map { (org.id, $0) } })
+            return UsageSummary.make(UsageInput(
+                orgs: model.orgs, latest: model.latest, history: model.history, states: states,
+                claudeCodeOrg: model.claudeCodeOrg, adviceTarget: model.advice?.target, signedIn: model.signedIn,
+                limitsOff: model.limitsOff, orgProblems: model.orgProblems, showModelLimits: settings.showModelRows,
+                showSessionLimits: settings.showSessionRows, thresholds: settings.thresholds, now: model.now,
+                formatting: model.formatting))
+        }
     }
 
     /// The plan the panels show: the one chosen, else the most urgent (out, then the first to run out).

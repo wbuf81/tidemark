@@ -6,8 +6,12 @@ import TidemarkCore
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var orgs: [Org] = []
-    @Published private(set) var latest: [String: Reading] = [:]
-    @Published private(set) var history: [Reading] = []
+    @Published private(set) var latest: [String: Reading] = [:] { didSet { latestRevision &+= 1 } }
+    @Published private(set) var history: [Reading] = [] { didSet { historyRevision &+= 1 } }
+    /// Counted up whenever `latest` or `history` is set, so what was worked out from them can tell it is out of date.
+    private var latestRevision = 0
+    private var historyRevision = 0
+    private let derivedCache = DerivedCache()
     @Published private(set) var claudeCodeOrg: String?
     @Published private(set) var advice: Advice?
     @Published var signedIn = true
@@ -100,7 +104,16 @@ final class AppModel: ObservableObject {
     func role(of org: Org) -> Role { org.id == (primaryOverride ?? settings.primaryOrg) ? .primary : .overflow }
     private func reading(for org: Org) -> Reading? { latest[org.id]?.adjusted(to: now) }
     func forecast(for org: Org) -> WeekForecast? {
-        reading(for: org).flatMap { Pace.forecast($0, history: history, now: now) }
+        derived("forecast|\(org.id)") { reading(for: org).flatMap { Pace.forecast($0, history: history, now: now) } }
+    }
+
+    /// `make`'s result, kept until the history, the readings, the minute or the thresholds change (see `DerivedCache`). A change of
+    /// `now` inside a minute (Claude Code's mood changes it, a poll lands) leaves what was worked out as it was: the page's clock
+    /// is the minute, as it was for the app's own tick. `key` names
+    /// what is made and everything else it depends on.
+    func derived<T>(_ key: String, _ make: () -> T) -> T {
+        derivedCache.value(key, DerivedCache.Stamp(history: historyRevision, latest: latestRevision,
+                                                   minute: (now.timeIntervalSinceReferenceDate / 60).rounded(.down), thresholds: settings.thresholds), make)
     }
     /// What the widget says in place of plans, or nil when it draws them: signed out, loading, no plans,
     /// or why nothing could be read (B20).
@@ -117,7 +130,7 @@ final class AppModel: ObservableObject {
 
     /// The org's 5-hour window and week at a glance; nil when it has never been read.
     func glance(for org: Org) -> Glance? {
-        latest[org.id].map { Glance.make($0, history: history, now: now, thresholds: settings.thresholds) }
+        derived("glance|\(org.id)") { latest[org.id].map { Glance.make($0, history: history, now: now, thresholds: settings.thresholds) } }
     }
 
     /// When the org's newest reading was taken; nil when it has never been read.

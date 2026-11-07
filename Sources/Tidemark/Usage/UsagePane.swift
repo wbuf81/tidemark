@@ -13,6 +13,9 @@ final class UsageSelection: ObservableObject {
     /// The Week panel shows the week before this one.
     @Published var lastWeek = false
 
+    nonisolated(unsafe) static weak var current: UsageSelection?
+    init() { Self.current = self }
+
     var id: LimitID? { org.map { LimitID(org: $0, kind: kind) } }
 }
 

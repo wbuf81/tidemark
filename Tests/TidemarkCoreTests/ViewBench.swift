@@ -214,7 +214,19 @@ import Testing
         names.dispose()
         }
 
-        if want("usage") {
+        if only == "loop" {
+            let r = rig(.usage); r.settle(); r.settle()
+            var flip = true
+            let end = Date().addingTimeInterval(Double(ProcessInfo.processInfo.environment["TIDEMARK_BENCH_SECONDS"] ?? "12") ?? 12)
+            while Date() < end {
+                flip.toggle()
+                model.sessionsChanged([LiveSession(pid: getpid(), mood: flip ? .thinking : .tool, time: Date())])
+                for _ in 0..<3 { RunLoop.main.run(mode: .default, before: Date()) }
+                r.window.contentView!.layoutSubtreeIfNeeded()
+            }
+            r.dispose()
+        }
+        if want("usage") && only != "loop" {
         // Usage.
         let usage = rig(.usage)
         usage.settle(); usage.settle()
@@ -226,6 +238,17 @@ import Testing
         } / 2)
         usage.state.plan = ViewBench.orgs()[0].id
         usage.settle()
+        if let chosen = UsageSelection.current {
+            add("Usage: limit tab Week -> model -> 5 hours", Self.ms(5) {
+                chosen.kind = .model("Fable"); usage.settle()
+                chosen.kind = .session; usage.settle()
+                chosen.kind = .week; usage.settle()
+            } / 3)
+            add("Usage: Now -> Last week -> Now", Self.ms(5) {
+                chosen.lastWeek = true; usage.settle()
+                chosen.lastWeek = false; usage.settle()
+            } / 2)
+        }
         let tides = usage
         _ = tides
         add("Usage: one app tick (now changes)", Self.ms { model.tick(); usage.settle() })

@@ -62,7 +62,7 @@ private struct TideCard: View {
         let now = model.now, f = model.formatting
         let raw = model.latest[org.id]
         let reading = raw?.adjusted(to: now)
-        let previous = kind == .week ? reading.flatMap { LeftChart.lastWeek(reading: $0, history: model.history) } : nil
+        let previous: LeftChart? = kind == .week ? model.derived("tide-last|\(org.id)") { reading.flatMap { LeftChart.lastWeek(reading: $0, history: model.history) } } : nil
         let showsLast = previous != nil && chosen.lastWeek
         SkyCard(below: true) {
             Text(UsageCopy.tideEyebrow(kind: kind, org: org.name, lastWeek: showsLast)).skyEyebrow()
@@ -123,22 +123,22 @@ private struct TideCard: View {
         let now = model.now, f = model.formatting, t = model.settings.thresholds
         let old = !raw.isFresh(now: now)
         if kind == .week {
-            if let chart = showsLast ? previous : LeftChart.make(reading: reading, history: model.history, now: now) {
+            if let chart = showsLast ? previous : model.derived("tide-chart|\(org.id)", { LeftChart.make(reading: reading, history: model.history, now: now) }) {
                 if old, !showsLast {
                     Text(UsageCopy.asOfLine(raw.time, now: now, formatting: f)).font(Theme.font(12.5)).foregroundStyle(palette.dim).padding(.top, 8)
                 }
-                let series = TideSeries.make(chart: chart, formatting: f)
+                let series = model.derived("tide-series|\(org.id)|\(showsLast)") { TideSeries.make(chart: chart, formatting: f) }
                 chartBlock(series, kind: .week, last: showsLast, old: old, now: now)
             } else {
                 note("Not started. It starts when you next use it.")
             }
         } else {
             let id = LimitID(org: org.id, kind: kind)
-            if let detail = LimitDetails.make(id, reading: reading, history: model.history, now: now, thresholds: t) {
+            if let detail = model.derived("limit-detail|\(org.id)|\(kind)", { LimitDetails.make(id, reading: reading, history: model.history, now: now, thresholds: t) }) {
                 if old {
                     Text(UsageCopy.asOfLine(raw.time, now: now, formatting: f)).font(Theme.font(12.5)).foregroundStyle(palette.dim).padding(.top, 8)
                 }
-                chartBlock(TideSeries.make(detail: detail, now: now, formatting: f), kind: kind, last: false, old: old, now: now)
+                chartBlock(model.derived("limit-series|\(org.id)|\(kind)") { TideSeries.make(detail: detail, now: now, formatting: f) }, kind: kind, last: false, old: old, now: now)
                 Rectangle().fill(palette.line).frame(height: 1).padding(.vertical, 12)
                 LimitDetailView(detail: detail, old: old, now: now, formatting: f, thresholds: t)
             } else {
@@ -250,7 +250,7 @@ private struct BusiestCardView: View {
 
     var body: some View {
         let _ = ViewCount.hit("BusiestCard")
-        let hours = HourlyUse.measuredBusiest(reading: reading, history: model.history, now: model.now, count: 24 * 7)
+        let hours = model.derived("busiest|\(reading.org)") { HourlyUse.measuredBusiest(reading: reading, history: model.history, now: model.now, count: 24 * 7) }
         let card = BusiestCard.make(hours: hours, formatting: model.formatting)
         UsageCard {
             Text("Busiest hours").skyEyebrow()
