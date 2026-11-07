@@ -16,7 +16,7 @@ let package = Package(
         ),
         .testTarget(
             name: "TidemarkCoreTests",
-            dependencies: ["TidemarkCore", "Tidemark"],
+            dependencies: ["TidemarkCore"],
             exclude: ["Calendar/Fixtures"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
