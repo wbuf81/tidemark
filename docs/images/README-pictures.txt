@@ -21,6 +21,8 @@ step-open-anyway  Illustration: a Privacy & Security row with the Open Anyway bu
 step-reads        First run, step 2: What Tidemark reads (the real view)
 step-plan-limits  First run, step 3: Show your plan's limits? with the warning (the real view)
 step-widget       The widget beside a Dock
+pace-<kind>       The pace mark's three looks (edges, line, ghost): the widget's own render widget-pace-<kind>,
+                  Personal under its mark and Harbor Labs over it, at the render's size
 working.gif       Light only: the widget's two cards, Personal's water still, choppy with bubbles as Claude Code
                   works, then still again; 900 px wide
 click-a-plan.gif  Light only: the widget alone for 1.5 s, then Harbor Labs's details card open above it

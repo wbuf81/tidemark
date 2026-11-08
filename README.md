@@ -14,11 +14,43 @@
   <a href="#cost"><img src="https://img.shields.io/badge/Free-no%20account%2C%20no%20server-2e9a48" alt="Free: no account, no server"></a>
 </p>
 
-<p align="center"><b><a href="#new-in-11-the-window-under-the-sky">New in 1.1</a> · <a href="#what-it-does">What it does</a> · <a href="#see-it-move">See it move</a> · <a href="#how-it-works">How it works</a> · <a href="#get-started">Get started</a> · <a href="#questions">Questions</a> · <a href="#privacy">Privacy</a></b></p>
+<p align="center"><b><a href="#new-in-12-your-pace-on-the-water">New in 1.2</a> · <a href="#new-in-11-the-window-under-the-sky">New in 1.1</a> · <a href="#what-it-does">What it does</a> · <a href="#see-it-move">See it move</a> · <a href="#how-it-works">How it works</a> · <a href="#get-started">Get started</a> · <a href="#questions">Questions</a> · <a href="#privacy">Privacy</a></b></p>
 
 <p align="center"><a href="https://github.com/wbuf81/tidemark/releases/latest"><b>Download for Mac</b></a></p>
 
 <p align="center"><sub>An independent app for people who use Claude Code. Not made by Anthropic.</sub></p>
+
+## New in 1.2: your pace on the water
+
+Each water card now shows where its water would stand **right now** if you used the week evenly: halfway through the week, the mark is halfway up. Under the mark, you have room. Over it, you're running hot. Right-click the widget and pick how it looks under <i>Pace mark</i>:
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/pace-edges-dark.png">
+        <img src="docs/images/pace-edges-light.png" alt="Two water cards with small pointers on their left and right edges: Personal's pointers above its water, Harbor Labs's under its water's surface.">
+      </picture>
+      <br><b>Edges</b> (the default)<br>Small pointers on the card's edges, clear of the words.
+    </td>
+    <td width="33%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/pace-line-dark.png">
+        <img src="docs/images/pace-line-light.png" alt="Two water cards with a dotted line across each at its even pace, stepping around the words.">
+      </picture>
+      <br><b>Dotted line</b><br>Across the card, stepping around the words.
+    </td>
+    <td width="33%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/pace-ghost-dark.png">
+        <img src="docs/images/pace-ghost-light.png" alt="Two water cards with a dotted wave at even pace; Harbor Labs's water above its wave glows orange.">
+      </picture>
+      <br><b>Ghost tide</b><br>A dotted wave; any water above it glows warm.
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>Personal is under its mark, Harbor Labs is over it. With <i>Water shows</i> set to 5 hours, the mark is the 5 hours' even pace.</sub></p>
 
 ## New in 1.1: the window under the sky
 
@@ -239,6 +271,9 @@ The battery shows what's left of the week, like your Mac's battery. The widget's
 
 **Why did the window turn dark at 5 PM?**
 The window follows the sky, like the widget: light at dawn and by day, dark at sunset and at night. Turn off Settings → Widget → <i>Sky follows the time of day</i> to have it follow your Mac's light or dark look instead.
+
+**What are the little marks on the water's edges?**
+Your pace: where the water would be by now if you used the plan evenly from one reset to the next. Water under them has room; over them, the plan fills early. Right-click the widget → <i>Pace mark</i> for a dotted line, the ghost tide, or none.
 
 **What's the dashed diagonal on Usage?**
 Even pace: using a plan evenly from one reset to the next. Stay under it and the week lasts; above it, the plan fills early, and the chart shows when.

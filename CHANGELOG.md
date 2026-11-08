@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- Your pace on the water: each water card shows where its water would stand right now if you used the week evenly, so
+  halfway through the week the mark is halfway up. Water under the mark has room; water over it is running hot.
+- Right-click the widget (or Settings → Widget) and pick Pace mark: Edges (small pointers on the card's edges, the
+  default), Dotted line (across the card, stepping around the words), Ghost tide (a dotted wave, with any water above it
+  glowing warm) or Off. It follows Water shows: with the 5 hours as the water, the mark is the 5 hours' even pace.
+- On every water card: the widget, the side strip, the notch's open cards, a plan's details card and Usage. No mark when
+  a plan is out, its reading is old, or its week hasn't started. VoiceOver reads it: "Even pace: 78% by now."
+
 ## 1.1.0
 
 - The window lives under the sky. Like the widget, it follows the time of day: light at dawn and by day, dark at sunset

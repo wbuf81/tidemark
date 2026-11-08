@@ -35,6 +35,15 @@ copy hero hero "$HERO_WIDTH"
 for name in $STEPS; do copy "$name" "$name" "$STEP_WIDTH"; done
 for name in $FEATURES; do copy "feature-$name" "feature-$name" "$STEP_WIDTH"; done
 
+# The pace mark's three looks: the widget's own render (Personal under its mark, Harbor Labs over it).
+for kind in edges line ghost; do
+  for look in light dark; do
+    src="$tmp/widget-pace-$kind-clean-$look.png"
+    [ -s "$src" ] || { echo "missing $src" >&2; exit 1; }
+    cp "$src" "$OUT/pace-$kind-$look.png"
+  done
+done
+
 # The share card (light only): drawn at 2x, set to 1280 x 640 pixels; GitHub's social preview must stay under 1 MB.
 card="$tmp/readme-share-card-light.png"
 [ -s "$card" ] || { echo "missing $card" >&2; exit 1; }
