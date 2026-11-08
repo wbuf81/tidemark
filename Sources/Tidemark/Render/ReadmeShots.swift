@@ -295,15 +295,19 @@ struct ReadmeDetailsCard: View {
 struct ReadmeClickScene: View {
     @ObservedObject var model: AppModel
     var open: Bool
+    /// The card centred over Harbor Labs's card (the second of two in the 560 pt widget).
+    private static let cardLeading = CGFloat(WaterLayout.cardWidth(total: 560, count: 2) * 1.5 + WaterLayout.gap) - DetailsPlacement.width / 2
+    /// The card reaches past the widget's right edge, so both frames take its width: two sizes would make ffmpeg start
+    /// the GIF again at the second frame and drop the first.
+    private static let width = max(560, cardLeading + DetailsPlacement.width)
     var body: some View {
         VStack(spacing: 10) {
             ZStack(alignment: .bottomLeading) {
-                Color.clear.frame(width: 560, height: 600)
+                Color.clear.frame(width: Self.width, height: 600)
                 if open {
                     ReadmeDetailsCard(model: model, orgID: DemoData.harbor.id)
                         .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
-                        // Centred over Harbor Labs's card (the second of two in the 560 pt widget).
-                        .padding(.leading, CGFloat(WaterLayout.cardWidth(total: 560, count: 2) * 1.5 + WaterLayout.gap) - DetailsPlacement.width / 2)
+                        .padding(.leading, Self.cardLeading)
                 }
             }
             WidgetView(model: model, actions: .none, width: 560).fixedSize()
