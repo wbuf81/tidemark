@@ -18,6 +18,8 @@ public struct PlanDetails: Equatable, Sendable {
     public var glance: Glance
     public var fiveNote: String
     public var weekReset: Date?
+    /// The 5 hours' reset (nil when that window has not started).
+    public var fiveReset: Date?
     /// "34 h until empty, if the pace holds" when it runs out, else the verdict's line.
     public var sentence: String
     /// "Locked 59 h, back Sun 9 AM" when the week runs out early, "Locked since Mon 6 PM" when it is full.
@@ -62,7 +64,7 @@ public struct PlanDetails: Equatable, Sendable {
 
         let sentence = verdict.untilEmpty ?? verdict.line
 
-        return PlanDetails(state: state, verdict: verdict, glance: glance, fiveNote: fiveNote, weekReset: r.weekResetsAt,
+        return PlanDetails(state: state, verdict: verdict, glance: glance, fiveNote: fiveNote, weekReset: r.weekResetsAt, fiveReset: r.sessionResetsAt,
                            sentence: sentence, locked: locked, chart: chart, pace: pace, busiest: busiest,
                            hasHistory: hasHistory, asOf: isOld ? UsageCopy.asOfLine(r.time, now: now, formatting: formatting) : nil)
     }

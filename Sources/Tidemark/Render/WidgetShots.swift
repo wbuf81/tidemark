@@ -130,6 +130,19 @@ enum WidgetShots: ShotProvider {
                     .environment(\.renderSkyBand, band), dark: dark)
             })
         }
+        // The pace mark in each style, Personal under its mark (78%) and Harbor Labs over it (57%), by day and by night.
+        for band in [SkyBand.day, .night] {
+            for mark in [PaceMark.edges, .line, .ghost] {
+                let sky = band == .day ? "day sky" : "night sky"
+                shots.append(Shot(screen: "widget", state: "pace-\(band == .day ? "" : "night-")\(mark.rawValue)",
+                                  about: "Pace mark \"\(mark.label)\" under the \(sky) (248 points): Personal at 58% with the mark at 78% (the water under it), Harbor Labs at 81% with the mark at 57% (the water over it); the mark shows where the week's water would stand now at an even pace") { dark in
+                    let model = stage.mock([.personalPace, .harborPace], mood: .thinking)
+                    model.settings.paceMark = mark
+                    return Renderer.picture(RenderWidgetScene(model: model, width: 248)
+                        .environment(\.renderSkyBand, band), dark: dark)
+                })
+            }
+        }
         for (name, width) in [("xs", 116), ("s", 200), ("m", 290), ("l", 400), ("xl", 560)] as [(String, CGFloat)] {
             let model = { stage.mock([.personal, .harbor], mood: .thinking) }
             let card = WaterLayout.cardWidth(total: Double(width), count: 2)
@@ -171,6 +184,9 @@ enum WidgetShots: ShotProvider {
             },
             strip("wide", "Two plans, wide (112 points): two full water cards, the week's reset the day alone (\"↺ Fri\")", width: 112) {
                 stage.mock([.personal, .harbor], mood: .thinking)
+            },
+            strip("pace-edges", "Pace mark \"Edges\" on the wide strip: a pointer on each side edge where the week's water would stand at an even pace (Personal's mark above its 58%, Harbor Labs's under its 81%)", width: 112) {
+                let m = stage.mock([.personalPace, .harborPace], mood: .thinking); m.settings.paceMark = .edges; return m
             },
             strip("advice-narrow", "Switch advice: no band on the strip any more, so this looks like the narrow strip", width: 64) { stage.mock([.personalBusy, .harbor], mood: .tool) },
             strip("advice-wide", "Switch advice: no band on the strip any more, so this looks like the wide strip", width: 112) {
@@ -321,6 +337,10 @@ struct MockPlan {
 
     /// 58%, resetting Fri 4 AM at 0.54%/h: about 20% would go unused. 5-hour 34%, back at 4:20 PM.
     static let personal = MockPlan(org: DemoData.personal, week: 58, weekReset: at(23, 4), pace: 0.5436, session: 34, sessionReset: at(21, 16, 20))
+    /// The pace shots' Personal: 58%, its week 78% gone (resets Fri 12 AM), so the even-pace mark stands above the water.
+    static let personalPace = MockPlan(org: DemoData.personal, week: 58, weekReset: at(23, 0), pace: 0.5436, session: 34, sessionReset: at(21, 16, 20))
+    /// The pace shots' Harbor Labs: 81%, its week 57% gone (resets Sat noon), so the water stands over the mark.
+    static let harborPace = MockPlan(org: DemoData.harbor, week: 81, weekReset: at(24, 12), pace: 0.2551, session: 12, sessionReset: at(21, 14, 5))
     /// The same plan with its 5-hour window at 85%: the switch advice's case.
     static let personalBusy = MockPlan(org: DemoData.personal, week: 60, weekReset: at(23, 4), pace: 0.5, session: 85, sessionReset: at(21, 13, 5))
     /// 81%, resetting Sun 9 AM at 0.26%/h: runs out Sat 2 PM. 5-hour 12%, back at 2:05 PM.

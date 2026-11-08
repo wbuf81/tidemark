@@ -125,7 +125,8 @@ struct WidgetMenu: View {
                         surface: WidgetMenuModel.Surface = .bar(limitsOff: false)) -> [WidgetMenuModel.Entry] {
         WidgetMenuModel.entries(signedIn: signedIn, calendar: calendar,
                                 showWeek: settings.showWeekBand, surface: surface,
-                                bigNumber: settings.bigNumber, waterShows: settings.waterShows)
+                                bigNumber: settings.bigNumber, waterShows: settings.waterShows,
+                                paceMark: settings.paceMark)
     }
 
     private func run(_ entry: WidgetMenuModel.Entry) {
@@ -139,6 +140,7 @@ struct WidgetMenu: View {
         case .setShowWeek(let shown): settings.showWeekBand = shown
         case .setBigNumber(let limit): settings.bigNumber = limit
         case .setWaterShows(let limit): settings.waterShows = limit
+        case .setPaceMark(let mark): settings.paceMark = mark
         case nil: break
         }
     }

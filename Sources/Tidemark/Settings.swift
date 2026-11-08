@@ -56,6 +56,8 @@ final class Settings: ObservableObject {
     /// Which limit is the water card's big number, and which the water's level shows.
     @Published var bigNumber: WidgetLimit { didSet { defaults.set(bigNumber.rawValue, forKey: "bigNumber") } }
     @Published var waterShows: WidgetLimit { didSet { defaults.set(waterShows.rawValue, forKey: "waterShows") } }
+    /// How the water cards mark the even pace: where the water would stand now if the limit were used evenly.
+    @Published var paceMark: PaceMark { didSet { defaults.set(paceMark.rawValue, forKey: "paceMark") } }
     /// The week card of the widget with plan limits off; off leaves it out.
     @Published var showWeekBand: Bool { didSet { defaults.set(showWeekBand, forKey: "showWeekBand") } }
     /// Bubbles rise in a plan's water while Claude Code works on it. Before the in-use styles went, "Off" was a style:
@@ -123,6 +125,7 @@ final class Settings: ObservableObject {
         notchWidth = defaults.object(forKey: "notchWidth") as? Double ?? 214
         bigNumber = WidgetLimit(rawValue: defaults.string(forKey: "bigNumber") ?? "") ?? .fiveHours
         waterShows = WidgetLimit(rawValue: defaults.string(forKey: "waterShows") ?? "") ?? .week
+        paceMark = PaceMark(rawValue: defaults.string(forKey: "paceMark") ?? "") ?? .edges
         showWeekBand = defaults.object(forKey: "showWeekBand") as? Bool ?? true
         bubblesWhileWorking = defaults.object(forKey: "bubblesWhileWorking") as? Bool ?? (defaults.string(forKey: "effectStyle") != "off")
         skyFollowsTime = defaults.object(forKey: "skyFollowsTime") as? Bool ?? true
@@ -165,7 +168,7 @@ final class Settings: ObservableObject {
         widgetWidth = fresh.widgetWidth; stripWidth = fresh.stripWidth; fitBesideDock = fresh.fitBesideDock
         measureDock = fresh.measureDock; displayMode = fresh.displayMode; notchLook = fresh.notchLook
         notchPlace = fresh.notchPlace; notchOpensTo = fresh.notchOpensTo; notchRim = fresh.notchRim
-        notchWidth = fresh.notchWidth; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; showWeekBand = fresh.showWeekBand; bubblesWhileWorking = fresh.bubblesWhileWorking
+        notchWidth = fresh.notchWidth; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; paceMark = fresh.paceMark; showWeekBand = fresh.showWeekBand; bubblesWhileWorking = fresh.bubblesWhileWorking
         skyFollowsTime = fresh.skyFollowsTime; idleMotion = fresh.idleMotion
         themeChoice = fresh.themeChoice; showModelRows = fresh.showModelRows; showSessionRows = fresh.showSessionRows
         wallpaperDay = fresh.wallpaperDay; wallpaperNight = fresh.wallpaperNight

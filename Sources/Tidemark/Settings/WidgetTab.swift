@@ -127,6 +127,12 @@ struct WidgetTab: View {
             }
             Caption("Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
         }
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Pace mark", selection: $settings.paceMark) {
+                ForEach(PaceMark.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            Caption("Where the water would stand now at an even pace. Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
+        }
     }
 
     private var textSizePicker: some View {

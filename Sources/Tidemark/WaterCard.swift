@@ -456,7 +456,7 @@ struct WaterSpec {
 }
 
 enum WaterDrawing {
-    private static func wavePath(from x0: CGFloat, y: CGFloat, to end: CGFloat, period: CGFloat, amp: CGFloat) -> Path {
+    static func wavePath(from x0: CGFloat, y: CGFloat, to end: CGFloat, period: CGFloat, amp: CGFloat) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: x0, y: y))
         var x = x0
@@ -468,7 +468,7 @@ enum WaterDrawing {
         return path
     }
 
-    private static func closed(_ wave: Path, from x0: CGFloat, deep: CGFloat) -> Path {
+    static func closed(_ wave: Path, from x0: CGFloat, deep: CGFloat) -> Path {
         var path = wave
         path.addLine(to: CGPoint(x: wave.currentPoint?.x ?? x0, y: deep))
         path.addLine(to: CGPoint(x: x0, y: deep))
@@ -695,6 +695,8 @@ struct WaterCardData {
     var working: Bool
     /// The week's reset, and the 5 hours' note ("↺ 4:20pm").
     var weekReset: Date?
+    /// The 5 hours' reset, for the pace mark when the water shows the 5 hours.
+    var fiveReset: Date?
     var fiveNote: String
     var now: Date
     var formatting: Formatting
@@ -702,6 +704,25 @@ struct WaterCardData {
     var problem: RefreshProblem?
     /// The card as one sentence, for VoiceOver and the tooltip.
     var label: String
+
+    /// The water's % (whole, as the card draws it): the week's or the 5 hours' by the setting.
+    private func waterLevel(_ choices: WaterChoices) -> Double {
+        func whole(_ limit: GlanceLimit?) -> Double { Double(Int((limit?.used ?? 0).rounded())) }
+        return WaterLayout.waterLevel(shows: choices.shows, five: whole(glance?.session), week: whole(glance?.week))
+    }
+
+    /// Where the even pace stands now (0...100) when this card draws a mark, else nil: no mark with the setting off,
+    /// without a reset, on an old reading, or while the water brims.
+    func paceNow(_ choices: WaterChoices) -> Double? {
+        guard glance != nil else { return nil }
+        let pace = PaceMarkLayout.evenPace(shows: choices.shows, weekReset: weekReset, fiveReset: fiveReset, now: now)
+        return PaceMarkLayout.visible(style: choices.pace, level: waterLevel(choices), old: old, evenPace: pace) ? pace : nil
+    }
+
+    /// The pace mark's sentence for the card's label (with its leading space), or nothing without a mark.
+    func paceWords(_ choices: WaterChoices) -> String {
+        paceNow(choices).map { " " + PaceMarkLayout.words(evenPace: $0) } ?? ""
+    }
 }
 
 /// The two choices from the right-click menu and the bubbles switch, as the cards read them.
@@ -709,6 +730,8 @@ struct WaterChoices: Equatable {
     var big: WidgetLimit
     var shows: WidgetLimit
     var bubbles: Bool
+    /// How the water marks the even pace (Edges, Dotted line, Ghost tide or Off).
+    var pace = PaceMark.edges
     /// The sky follows the time of day, and idle water moves gently (Settings → Widget).
     var sky = true
     var idle = true
@@ -717,7 +740,7 @@ struct WaterChoices: Equatable {
 extension AppModel {
     var waterChoices: WaterChoices {
         WaterChoices(big: settings.bigNumber, shows: settings.waterShows, bubbles: settings.bubblesWhileWorking,
-                     sky: settings.skyFollowsTime, idle: settings.idleMotion)
+                     pace: settings.paceMark, sky: settings.skyFollowsTime, idle: settings.idleMotion)
     }
 
     /// The sky the cards are under now (nil with the sky off). A render may say where the clock is.
@@ -725,12 +748,15 @@ extension AppModel {
 
     func waterData(for org: Org) -> WaterCardData {
         let glance = glance(for: org)
-        return WaterCardData(
+        let reading = latest[org.id]?.adjusted(to: now)
+        var data = WaterCardData(
             id: org.id, name: org.name, glance: glance, state: state(for: org), old: isOld(org),
             working: glance != nil && inUse(for: org),
-            weekReset: latest[org.id]?.adjusted(to: now).weekResetsAt, fiveNote: glance.map { glanceNote($0.session) } ?? "",
+            weekReset: reading?.weekResetsAt, fiveReset: reading?.sessionResetsAt, fiveNote: glance.map { glanceNote($0.session) } ?? "",
             now: now, formatting: formatting, problem: orgProblems[org.id],
             label: summary(for: org) + (codeMood(for: org).map { " Claude Code: \($0.word)." } ?? ""))
+        data.label += data.paceWords(waterChoices)
+        return data
     }
 }
 
@@ -840,6 +866,9 @@ struct WaterCardView: View {
                     let spec = spec(height: geo.size.height / k, old: old, level: level, inUse: inUse, state: state, now: now, p: p)
                     Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
                         .clipShape(shape).accessibilityHidden(true)
+                    if let pace = data.paceNow(choices) {
+                        paceMark(pace, spec: spec, glance: glance, old: old, state: state, now: now, p: p, shape: shape)
+                    }
                     // Two copies of the words, split along the front wave: ordinary above it, white where the water
                     // covers them. An old reading's faint water leaves the ordinary copy whole.
                     if !old, spec.level > 0 {
@@ -856,6 +885,48 @@ struct WaterCardView: View {
                 }
             }
         }
+    }
+
+    /// The words thickened by about 2 pt all round (the same words drawn again at small offsets), for cutting the dotted
+    /// styles around the real text.
+    private static let cutOffsets: [CGPoint] = {
+        var points = [CGPoint(x: 0, y: 0)]
+        for i in 0..<8 { let a = Double(i) * Double.pi / 4; points.append(CGPoint(x: 2.1 * cos(a), y: 2.1 * sin(a))) }
+        for i in 0..<4 { let a = Double(i) * Double.pi / 2 + Double.pi / 4; points.append(CGPoint(x: 1.1 * cos(a), y: 1.1 * sin(a))) }
+        return points
+    }()
+
+    /// The pace mark: over the water, under the words. Ink where it is in the air, white where the water covers it,
+    /// split along the moving front wave like the words; the mark itself stays still. The dotted styles step around
+    /// the words.
+    private func paceMark(_ pace: Double, spec: WaterSpec, glance: Glance, old: Bool, state: WaterState?, now: Date?,
+                          p: WaterPalette, shape: RoundedRectangle) -> some View {
+        let style = choices.pace
+        let marks = ZStack {
+            PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: p.fg, radius: self.style.radius)
+                .mask { WaterWave(spec: spec, water: false) }
+            PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: .white, radius: self.style.radius)
+                .mask { WaterWave(spec: spec, water: true) }
+        }
+        return ZStack {
+            if style == .ghost, spec.level > pace { PaceWarm(pace: pace, spec: spec) }
+            if style == .edges {
+                marks
+            } else {
+                marks.mask {
+                    ZStack {
+                        Color.black
+                        ForEach(0..<Self.cutOffsets.count, id: \.self) { i in
+                            words(glance, old: old, ink: .dry(p), state: state, now: now)
+                                .offset(x: Self.cutOffsets[i].x * k, y: Self.cutOffsets[i].y * k)
+                                .blendMode(.destinationOut)
+                        }
+                    }
+                    .compositingGroup()
+                }
+            }
+        }
+        .clipShape(shape).accessibilityHidden(true).allowsHitTesting(false)
     }
 
     private func spec(height: CGFloat, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?, p: WaterPalette) -> WaterSpec {
@@ -977,5 +1048,89 @@ private struct OpensDetails: ViewModifier {
         } else {
             content.accessibilityElement(children: .ignore).accessibilityLabel(label)
         }
+    }
+}
+
+// MARK: The pace mark
+
+/// One copy of the pace mark in one ink, in the card's own points (the canvas scaled to the card).
+/// Edges: a pointer on each side edge. Dotted line: round dots across. Ghost tide: round dots along a wave in the
+/// front wave's shape (period 56, amplitude 2.3), standing still.
+struct PaceMarkInk: View {
+    let style: PaceMark
+    let pace: Double
+    let spec: WaterSpec
+    let color: Color
+    let radius: Double
+
+    private var opacity: Double {
+        let wet = color == .white
+        switch style {
+        case .edges: return wet ? 0.95 : 0.78
+        case .line: return wet ? 0.95 : 0.8
+        case .ghost: return wet ? 0.9 : 0.7
+        case .off: return 0
+        }
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / spec.width
+            var c = ctx
+            c.scaleBy(x: k, y: k)
+            let w = spec.width, h = spec.height
+            let y = CGFloat(PaceMarkLayout.y(height: Double(h), evenPace: pace))
+            let ink = GraphicsContext.Shading.color(color.opacity(opacity))
+            switch style {
+            case .edges:
+                let e = CGFloat(PaceMarkLayout.edgeInset(y: Double(y), height: Double(h), radius: radius))
+                let a0 = e - 1, a1 = e + 8, tip = e + 11.5, th: CGFloat = 1.25
+                func pointer(_ x: (CGFloat) -> CGFloat) -> Path {
+                    var path = Path()
+                    path.move(to: CGPoint(x: x(a0), y: y - th))
+                    path.addLine(to: CGPoint(x: x(a1), y: y - th))
+                    path.addLine(to: CGPoint(x: x(tip), y: y))
+                    path.addLine(to: CGPoint(x: x(a1), y: y + th))
+                    path.addLine(to: CGPoint(x: x(a0), y: y + th))
+                    path.closeSubpath()
+                    return path
+                }
+                c.fill(pointer { $0 }, with: ink)
+                c.fill(pointer { w - $0 }, with: ink)
+            case .line:
+                var line = Path()
+                line.move(to: CGPoint(x: 2, y: y))
+                line.addLine(to: CGPoint(x: w - 2, y: y))
+                c.stroke(line, with: ink, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, dash: [0.1, 3.2]))
+            case .ghost:
+                let wave = WaterDrawing.wavePath(from: -56, y: y, to: w + 80, period: 56, amp: 2.3)
+                c.stroke(wave, with: ink, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [0.1, 3]))
+            case .off:
+                break
+            }
+        }
+    }
+}
+
+/// The ghost tide's warm slice: the water above the even pace, between its surface and the ghost wave (the water only;
+/// the slice's foot follows the ghost wave), a vertical glow from orange to a deeper orange.
+struct PaceWarm: View {
+    let pace: Double
+    let spec: WaterSpec
+
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / spec.width
+            var c = ctx
+            c.scaleBy(x: k, y: k)
+            let h = spec.height
+            let ys = CGFloat(WaterLayout.surface(height: Double(h), used: spec.level))
+            let ym = CGFloat(PaceMarkLayout.y(height: Double(h), evenPace: pace))
+            let ghost = WaterDrawing.wavePath(from: -56, y: ym, to: spec.width + 80, period: 56, amp: 2.3)
+            c.fill(WaterDrawing.closed(ghost, from: -56, deep: -30), with: .linearGradient(
+                Gradient(colors: [hx(0xFF9F4A, 0.78), hx(0xF0703A, 0.5)]),
+                startPoint: CGPoint(x: 0, y: ys), endPoint: CGPoint(x: 0, y: ym + 6)))
+        }
+        .mask { WaterWave(spec: spec, water: true) }
     }
 }

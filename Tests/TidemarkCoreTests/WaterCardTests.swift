@@ -278,3 +278,76 @@ import Testing
         #expect(WaterMotion.amplitudeFactor(clock: done.clock, rate: done.rate) == 1)
     }
 }
+
+@Suite struct PaceMarkTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private func after(_ hours: Double) -> Date { now.addingTimeInterval(hours * 3600) }
+
+    @Test func theChoicesAndTheirWords() {
+        #expect(PaceMark.allCases.map(\.rawValue) == ["edges", "line", "ghost", "off"])
+        #expect(PaceMark.allCases.map(\.label) == ["Edges", "Dotted line", "Ghost tide", "Off"])
+    }
+
+    @Test func halfwayThroughTheWeekIsHalfwayUp() {
+        let half = PaceMarkLayout.evenPace(shows: .week, weekReset: after(84), fiveReset: nil, now: now)
+        #expect(half == 50)
+        let late = PaceMarkLayout.evenPace(shows: .week, weekReset: after(42), fiveReset: nil, now: now)
+        #expect(late == 75)
+    }
+
+    @Test func theFiveHoursWaterUsesTheFiveHourWindow() {
+        let pace = PaceMarkLayout.evenPace(shows: .fiveHours, weekReset: after(84), fiveReset: after(1.25), now: now)
+        #expect(pace == 75)
+        #expect(PaceMarkLayout.evenPace(shows: .fiveHours, weekReset: after(84), fiveReset: nil, now: now) == nil)
+        #expect(PaceMarkLayout.evenPace(shows: .week, weekReset: nil, fiveReset: after(1), now: now) == nil)
+    }
+
+    @Test func aResetNotAfterNowHasNoPace() {
+        #expect(PaceMarkLayout.evenPace(shows: .week, weekReset: now, fiveReset: nil, now: now) == nil)
+        #expect(PaceMarkLayout.evenPace(shows: .week, weekReset: after(-3), fiveReset: nil, now: now) == nil)
+    }
+
+    @Test func aResetFurtherThanOneWindowClampsToTheFoot() {
+        #expect(PaceMarkLayout.evenPace(shows: .week, weekReset: after(300), fiveReset: nil, now: now) == 0)
+        #expect(PaceMarkLayout.evenPace(shows: .fiveHours, weekReset: nil, fiveReset: after(9), now: now) == 0)
+    }
+
+    @Test func theMarkShowsOnlyForAnOpenStyleOnAFreshReadingWithRoomInTheWater() {
+        for style in [PaceMark.edges, .line, .ghost] {
+            #expect(PaceMarkLayout.visible(style: style, level: 58, old: false, evenPace: 78))
+            #expect(!PaceMarkLayout.visible(style: style, level: 58, old: true, evenPace: 78))
+            #expect(!PaceMarkLayout.visible(style: style, level: 58, old: false, evenPace: nil))
+            #expect(!PaceMarkLayout.visible(style: style, level: 99.5, old: false, evenPace: 78))
+            #expect(!PaceMarkLayout.visible(style: style, level: 100, old: false, evenPace: 78))
+            #expect(PaceMarkLayout.visible(style: style, level: 99.4, old: false, evenPace: 78))
+        }
+        #expect(!PaceMarkLayout.visible(style: .off, level: 58, old: false, evenPace: 78))
+    }
+
+    @Test func theMarkSitsWhereTheSameWaterWould() {
+        for pace in [0.0, 12, 57, 58, 78, 100] {
+            #expect(PaceMarkLayout.y(height: 82, evenPace: pace) == WaterLayout.surface(height: 82, used: pace))
+        }
+        #expect(abs(PaceMarkLayout.y(height: 80, evenPace: 50) - 38) < 1e-9)
+    }
+
+    @Test func theEdgeCurvesInOnlyNearTheRoundedCorners() {
+        #expect(PaceMarkLayout.edgeInset(y: 41, height: 82, radius: 16) == 0)
+        #expect(PaceMarkLayout.edgeInset(y: 16, height: 82, radius: 16) == 0)
+        #expect(PaceMarkLayout.edgeInset(y: 66, height: 82, radius: 16) == 0)
+        #expect(PaceMarkLayout.edgeInset(y: 0, height: 82, radius: 16) == 16)
+        #expect(PaceMarkLayout.edgeInset(y: 82, height: 82, radius: 16) == 16)
+        let near = PaceMarkLayout.edgeInset(y: 4, height: 82, radius: 16)
+        #expect(abs(near - 5.417) < 0.01)
+        // The same distance from the foot gives the same inset.
+        #expect(PaceMarkLayout.edgeInset(y: 78, height: 82, radius: 16) == near)
+        // The details header has no corners.
+        #expect(PaceMarkLayout.edgeInset(y: 2, height: 132, radius: 0) == 0)
+    }
+
+    @Test func theCardSaysTheEvenPaceInWords() {
+        #expect(PaceMarkLayout.words(evenPace: 78) == "Even pace: 78% by now.")
+        #expect(PaceMarkLayout.words(evenPace: 77.6) == "Even pace: 78% by now.")
+        #expect(PaceMarkLayout.words(evenPace: 0) == "Even pace: 0% by now.")
+    }
+}

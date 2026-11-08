@@ -63,10 +63,12 @@ struct PlanDetailsView: View {
     }
 
     private var header: some View {
-        let data = WaterCardData(
+        var data = WaterCardData(
             id: id, name: name, glance: details.glance, state: details.state, old: isOld, working: working,
-            weekReset: details.weekReset, fiveNote: details.fiveNote, now: now, formatting: formatting, problem: nil,
+            weekReset: details.weekReset, fiveReset: details.fiveReset, fiveNote: details.fiveNote, now: now, formatting: formatting,
+            problem: nil,
             label: "\(name) details. " + Copy.widgetSummary(name, glance: details.glance, readAt: nil, now: now, formatting: formatting))
+        data.label += data.paceWords(choices)
         return WaterCardView(data: data, choices: choices, style: .header, width: DetailsPlacement.width, fit: WaterLayout.headerFit,
                              compact: false, k: 1, windowRuns: true)
             .frame(height: DetailsPlacement.headerHeight)

@@ -3,9 +3,9 @@ import Testing
 
 @Suite struct WidgetMenuModelTests {
     private func entries(_ surface: WidgetMenuModel.Surface, signedIn: Bool = true, calendar: Bool = true,
-                         showWeek: Bool = true, big: WidgetLimit = .fiveHours, water: WidgetLimit = .week) -> [WidgetMenuModel.Entry] {
+                         showWeek: Bool = true, big: WidgetLimit = .fiveHours, water: WidgetLimit = .week, pace: PaceMark = .edges) -> [WidgetMenuModel.Entry] {
         WidgetMenuModel.entries(signedIn: signedIn, calendar: calendar, showWeek: showWeek, surface: surface,
-                                bigNumber: big, waterShows: water)
+                                bigNumber: big, waterShows: water, paceMark: pace)
     }
 
     private func titles(_ list: [WidgetMenuModel.Entry]) -> [String] { list.map { $0.title ?? "—" } }
@@ -16,9 +16,9 @@ import Testing
 
     @Test func theBarWithLimitsOnListsTheWaterCardChoices() {
         #expect(titles(entries(.bar(limitsOff: false), signedIn: false)) ==
-                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Big number", "Water shows", "—", "Settings…", "Sign in…", "—", "Quit Tidemark"])
+                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Big number", "Water shows", "Pace mark", "—", "Settings…", "Sign in…", "—", "Quit Tidemark"])
         #expect(titles(entries(.bar(limitsOff: false), calendar: false)) ==
-                ["Refresh now", "Hide for 1 hour", "Big number", "Water shows", "—", "Settings…", "—", "Quit Tidemark"])
+                ["Refresh now", "Hide for 1 hour", "Big number", "Water shows", "Pace mark", "—", "Settings…", "—", "Quit Tidemark"])
     }
 
     @Test func theBarWithLimitsOffListsTheWeekBandOnly() {
@@ -36,7 +36,7 @@ import Testing
 
     @Test func theNotchListsTheWaterCardChoicesAndHasNoWeekBandToToggle() {
         #expect(titles(entries(.notch)) ==
-                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Big number", "Water shows", "—", "Settings…", "—", "Quit Tidemark"])
+                ["Refresh now", "Hide for 1 hour", "Open week calendar", "Big number", "Water shows", "Pace mark", "—", "Settings…", "—", "Quit Tidemark"])
     }
 
     @Test func noMenuOffersTideAnyMore() {
@@ -58,6 +58,21 @@ import Testing
         }
         let defaults = entries(.bar(limitsOff: false))
         #expect(checked(defaults, "Big number") == ["5 hours"] && checked(defaults, "Water shows") == ["Week"])
+    }
+
+    @Test func paceMarkIsACheckedSubmenuOnTheWaterCardSurfaces() {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch] {
+            for pace in PaceMark.allCases {
+                let list = entries(surface, pace: pace)
+                #expect(checked(list, "Pace mark") == [pace.label])
+                #expect(list.first { $0.title == "Pace mark" }?.children.map(\.command) == PaceMark.allCases.map { .setPaceMark($0) })
+                #expect(titles(list).firstIndex(of: "Pace mark") == titles(list).firstIndex(of: "Water shows").map { $0 + 1 })
+            }
+            #expect(checked(entries(surface), "Pace mark") == ["Edges"])
+        }
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: true), .strip(limitsOff: true)] {
+            #expect(!titles(entries(surface)).contains("Pace mark"))
+        }
     }
 
     @Test func showTheWeekIsCheckedWhileTheBandShowsAndTogglesIt() {

@@ -39,12 +39,12 @@ enum DetailsShots: ShotProvider {
     private static let harborOut = sample("Harbor Labs", org: "harbor-out", used: 100, session: 62, nowDay: 6.9,
                                           points: [(1, 22), (2, 38), (3, 55), (4, 75), (5.6, 90), (5.7, 95), (5.8, 98), (5.88, 100)])
 
-    private static func card(_ s: Sample, old: Bool = false, history: Bool = true, working: Bool = false) -> some View {
+    private static func card(_ s: Sample, old: Bool = false, history: Bool = true, working: Bool = false, pace: PaceMark = .edges) -> some View {
         let past = history ? s.history : []
         let now = old ? s.now.addingTimeInterval(50 * 60) : s.now
         let details = PlanDetails.make(reading: s.reading.adjusted(to: now), history: past, now: now, formatting: formatting, isOld: old)
         return PlanDetailsView(id: s.reading.org, name: s.name, details: details, formatting: formatting, now: now, isOld: old,
-                               working: working)
+                               working: working, choices: WaterChoices(big: .fiveHours, shows: .week, bubbles: true, pace: pace))
             .padding(24).background(Palette.tile)
     }
 
@@ -56,6 +56,7 @@ enum DetailsShots: ShotProvider {
         }
         return [
             shot("personal", "Personal, 58% used and fine: the water card across the top (5 hours 34% big, the week as the water, bubbles: Claude Code is working on it), the verdict line, no locked line, pace, week, busiest hours", { card(personal, working: true) }),
+            shot("pace-ghost", "Personal in the details card with the pace mark \"Ghost tide\": a dotted wave across the header where the week's water would stand at an even pace (76% by now), above the 58% water, cut around the words", { card(personal, working: true, pace: .ghost) }),
             shot("harbor", "Harbor Labs, 81% used and running out: the header (the sun in its corner), hours until empty, the locked line with its hatch, the dashed forecast", { card(harbor) }),
             shot("harbor-out", "Harbor Labs out: the header full of water reading Out, the hatch from where it ran out", { card(harborOut) }),
             shot("old-reading", "Harbor Labs with a reading 50 minutes old: \"As of\" under the header, hollow shape, faint water", { card(harbor, old: true) }),

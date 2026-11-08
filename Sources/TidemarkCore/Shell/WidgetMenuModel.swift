@@ -10,6 +10,7 @@ public enum WidgetMenuModel {
         case setShowWeek(Bool)
         case setBigNumber(WidgetLimit)
         case setWaterShows(WidgetLimit)
+        case setPaceMark(PaceMark)
     }
 
     /// One entry: an item, a divider when `title` is nil, or a submenu when it has `children`.
@@ -24,7 +25,7 @@ public enum WidgetMenuModel {
 
     /// Where the menu opens: each surface lists only what changes what it draws.
     public enum Surface: Equatable, Sendable {
-        /// The horizontal widget: water cards (Big number, Water shows), or with plan limits off Claude Code's
+        /// The horizontal widget: water cards (Big number, Water shows, Pace mark), or with plan limits off Claude Code's
         /// status card and the week card.
         case bar(limitsOff: Bool)
         /// The side strip: the same as the bar.
@@ -46,7 +47,8 @@ public enum WidgetMenuModel {
     /// Each choice shows its check mark from the setting it sets.
     public static func entries(signedIn: Bool, calendar: Bool, showWeek: Bool,
                                surface: Surface = .bar(limitsOff: false),
-                               bigNumber: WidgetLimit = .fiveHours, waterShows: WidgetLimit = .week) -> [Entry] {
+                               bigNumber: WidgetLimit = .fiveHours, waterShows: WidgetLimit = .week,
+                               paceMark: PaceMark = .edges) -> [Entry] {
         var items = [Entry(title: "Refresh now", command: .refresh), Entry(title: "Hide for 1 hour", command: .hideForAnHour)]
         if calendar { items.append(Entry(title: "Open week calendar", command: .openWeekCalendar)) }
         switch surface {
@@ -56,6 +58,9 @@ public enum WidgetMenuModel {
             }))
             items.append(Entry(title: "Water shows", children: WidgetLimit.allCases.map { limit in
                 Entry(title: limit.label, command: .setWaterShows(limit), checked: limit == waterShows)
+            }))
+            items.append(Entry(title: "Pace mark", children: PaceMark.allCases.map { mark in
+                Entry(title: mark.label, command: .setPaceMark(mark), checked: mark == paceMark)
             }))
         case .bar(limitsOff: true), .strip(limitsOff: true):
             if calendar { items.append(Entry(title: "Show the week", command: .setShowWeek(!showWeek), checked: showWeek)) }
