@@ -1084,7 +1084,8 @@ struct PaceMarkInk: View {
             switch style {
             case .edges:
                 let e = CGFloat(PaceMarkLayout.edgeInset(y: Double(y), height: Double(h), radius: radius))
-                let a0 = e - 1, a1 = e + 8, tip = e + 11.5, th: CGFloat = 1.25
+                // 7.5 pt long, so the point stays in the card's margin (9 pt on the right) and never reaches the words.
+                let a0 = e - 1, a1 = e + 5, tip = e + 7.5, th: CGFloat = 1.35
                 func pointer(_ x: (CGFloat) -> CGFloat) -> Path {
                     var path = Path()
                     path.move(to: CGPoint(x: x(a0), y: y - th))
