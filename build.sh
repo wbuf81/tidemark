@@ -34,6 +34,8 @@ for arch in arm64 x86_64; do
 done
 lipo -create "${binaries[@]}" -output "$STAGED/Contents/MacOS/Tidemark"
 rm -f "${binaries[@]}"
+# Debug entries name every source file by its path on the Mac that built it: no one else needs those.
+strip -S "$STAGED/Contents/MacOS/Tidemark"
 
 scripts/write-info-plist.sh "$STAGED/Contents/Info.plist" "$VERSION"
 cp Resources/Tidemark.icns "$STAGED/Contents/Resources/Tidemark.icns"
