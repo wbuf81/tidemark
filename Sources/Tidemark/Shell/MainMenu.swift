@@ -4,11 +4,14 @@ import TidemarkCore
 /// Builds the menu bar's menus from `ShellCopy`'s tables. Items whose id is an AppKit selector
 /// (Edit's, Window's) go to the responder chain; the rest call `run` with their id.
 @MainActor
-final class MainMenu: NSObject {
+final class MainMenu: NSObject, NSMenuItemValidation {
     private let run: (String) -> Void
+    /// The title an item has right now, nil for its usual one.
+    private let title: (String) -> String?
 
-    init(run: @escaping (String) -> Void) {
+    init(run: @escaping (String) -> Void, title: @escaping (String) -> String? = { _ in nil }) {
         self.run = run
+        self.title = title
         super.init()
     }
 
@@ -63,6 +66,12 @@ final class MainMenu: NSObject {
             item.representedObject = spec.id
         }
         return item
+    }
+
+    /// Called as a menu opens: Hide becomes Show for what is hidden.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if let id = item.representedObject as? String, let now = title(id) { item.title = now }
+        return true
     }
 
     @objc private func choose(_ sender: NSMenuItem) {

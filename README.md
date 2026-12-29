@@ -166,7 +166,7 @@ Each water card now shows where its water would stand **right now** if you used 
         <img src="docs/images/feature-notch-light.png" alt="The notch at rest, two tiny glasses of water with their numbers, above the notch open, the same two water cards on black.">
       </picture>
       <br><b>Or in the notch</b><br>
-      On a MacBook with a notch, it rests as small glasses of water beside it and opens into the same cards when you hover.
+      It can rest as a small notch at the right edge of the screen, a tiny glass of water for each plan, and open into the same cards when you hover.
     </td>
     <td width="50%" valign="top">
       <picture>

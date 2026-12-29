@@ -5,8 +5,8 @@ import Foundation
 /// reads: first run's "What Tidemark reads" step, or Settings → Week. The first read runs the moment
 /// they do, even when first run was closed early.
 public enum CalendarSchedule {
-    /// `sourcesChosen` is the saved setting: true once first run has left step 2 or a source was changed
-    /// in Settings (the switches are theirs); `paused` while Delete all is running; `importWaiting` while an
+    /// `sourcesChosen` is the saved setting: true once the user pressed Continue under "What Tidemark reads"
+    /// (changing a switch there chooses nothing yet); `paused` while Delete all is running; `importWaiting` while an
     /// old calendar's offer is unanswered (the read would show titles its names file hides).
     public static func mayRefresh(sourcesChosen: Bool, paused: Bool = false, importWaiting: Bool = false) -> Bool {
         !paused && sourcesChosen && !importWaiting

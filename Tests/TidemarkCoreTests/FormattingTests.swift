@@ -99,4 +99,9 @@ import Testing
         #expect(f24.shortTime(local(2026, 10, 6, 14, 20)) == "14:20")
         #expect(f24.shortTime(local(2026, 10, 6, 15, 0)) == "15:00")
     }
+
+    @Test func theDaysTicksFollowTheClock() {
+        #expect(Formatting(twentyFourHour: false).dayTicks.map(\.label) == ["12 AM", "6 AM", "noon", "6 PM", "12 AM"])
+        #expect(Formatting(twentyFourHour: true).dayTicks.map(\.label) == ["00:00", "06:00", "12:00", "18:00", "24:00"])
+    }
 }

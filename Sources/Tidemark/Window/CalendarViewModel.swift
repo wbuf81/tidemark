@@ -102,7 +102,7 @@ final class CalendarViewModel: ObservableObject {
     func previousWeek() { shownDay = calendar.date(byAdding: .day, value: -7, to: week.start) ?? shownDay }
     /// Stops at this week.
     func nextWeek() { guard !isThisWeek else { return }; shownDay = calendar.date(byAdding: .day, value: 7, to: week.start) ?? shownDay }
-    func today() { shownDay = now() }
+    func today() { shownDay = now(); madeMonth?.today() }
 
     private func weekKey(_ at: Date) -> String {
         "\(store.revision)|\(LoadGate.minutes(at))|\(shownDay.timeIntervalSinceReferenceDate)|\(settings.weekStart.rawValue)"

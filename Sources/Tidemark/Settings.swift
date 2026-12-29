@@ -78,7 +78,7 @@ final class Settings: ObservableObject {
     @Published var wallpaperDay: String? { didSet { defaults.set(wallpaperDay, forKey: "wallpaperDay") } }
     @Published var wallpaperNight: String? { didSet { defaults.set(wallpaperNight, forKey: "wallpaperNight") } }
     /// What builds the week, and which day it starts on.
-    @Published var sources: SourceSwitches { didSet { save(sources, "sources"); sourcesChosen = true } }
+    @Published var sources: SourceSwitches { didSet { save(sources, "sources") } }
     /// The user has chosen what Tidemark reads (first run's step 2, or any change in Settings → Week); the calendar reads nothing before.
     @Published var sourcesChosen: Bool { didSet { defaults.set(sourcesChosen, forKey: "sourcesChosen") } }
     @Published var weekStart: WeekStart { didSet { defaults.set(weekStart.rawValue, forKey: "weekStart") } }

@@ -88,11 +88,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// The window, for sheets to slide out of.
     var parentWindow: NSWindow? { window }
 
-    func show(_ tab: SettingsTab = .general) {
+    /// nil keeps the tab it was on (General the first time).
+    func show(_ tab: SettingsTab?) {
         let window = self.window ?? makeWindow()
         let wasVisible = window.isVisible
-        tabs?.selectedTabViewItemIndex = SettingsTab.allCases.firstIndex(of: tab) ?? 0
-        if !wasVisible { window.center() }
+        if let tab { tabs?.selectedTabViewItemIndex = SettingsTab.allCases.firstIndex(of: tab) ?? 0 }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         if !wasVisible { onVisibilityChange?(true) }
@@ -102,6 +102,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let (window, controller) = Self.make(hub: hub)
         window.delegate = self
         window.setFrameAutosaveName("Settings")
+        if !window.setFrameUsingName("Settings") { window.center() }
         self.window = window
         tabs = controller
         return window
@@ -125,6 +126,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         return (window, controller)
     }
 
+    /// Back from System Settings, say: what was allowed there shows at once.
+    func windowDidBecomeKey(_ notification: Notification) { hub.tabAppeared() }
     func windowWillClose(_ notification: Notification) { onVisibilityChange?(false) }
     func windowDidMiniaturize(_ notification: Notification) { onVisibilityChange?(false) }
     func windowDidDeminiaturize(_ notification: Notification) { onVisibilityChange?(true) }

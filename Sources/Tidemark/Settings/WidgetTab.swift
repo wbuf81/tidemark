@@ -66,7 +66,7 @@ struct WidgetTab: View {
             ForEach(Self.notchSizes, id: \.0) { Text($0.1).tag($0.0) }
         }
         Toggle("Status rim", isOn: $settings.notchRim)
-        if !model.limitsOff { limitChoices }
+        if model.limitsOff { showWeekToggle } else { limitChoices }
         textSizePicker
     }
 
@@ -129,7 +129,7 @@ struct WidgetTab: View {
     private var showWeekToggle: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Show the week", isOn: $settings.showWeekBand)
-            Caption("Or right-click the widget")
+            Caption("Or right-click the \(place)")
         }
     }
 

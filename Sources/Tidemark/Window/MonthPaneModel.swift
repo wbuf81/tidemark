@@ -59,6 +59,7 @@ final class MonthPaneModel: ObservableObject {
 
     func previous() { move(-1) }
     func next() { move(1) }
+    func today() { shown = now(); reloadIfNeeded() }
 
     private func move(_ months: Int) {
         shown = calendar.date(byAdding: .month, value: months, to: shown) ?? shown

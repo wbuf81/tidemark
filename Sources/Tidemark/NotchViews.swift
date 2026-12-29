@@ -89,7 +89,7 @@ private struct NotchRestContent: View {
                                         loading: !model.limitsOff && model.widgetMessage != nil, message: model.widgetMessage)
         let showsPlans = !model.limitsOff && model.widgetMessage == nil
         HStack(spacing: 10 * k) {
-            if !showsPlans, let mood = model.codeMood {
+            if !showsPlans, let mood = model.codeMood ?? (model.limitsOff ? .idle : nil) {
                 StatusGlyph(mood, size: 15 * k)
                     .accessibilityLabel("Claude Code: \(mood.word)")
             }

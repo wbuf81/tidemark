@@ -22,6 +22,9 @@ public enum WidgetMenuModel {
         public var checked = false
         public var children: [Entry] = []
 
+        /// Drawn with a check mark when on, even outside a submenu.
+        public var isToggle: Bool { if case .setShowWeek = command { true } else { false } }
+
         public static let divider = Entry(title: nil)
     }
 
@@ -32,19 +35,18 @@ public enum WidgetMenuModel {
         case bar(limitsOff: Bool)
         /// The side strip: the same as the bar.
         case strip(limitsOff: Bool)
-        /// The notch: the same water cards, on black.
-        case notch
+        /// The notch: the same cards as the bar, on black.
+        case notch(limitsOff: Bool)
 
         var limitsOff: Bool {
             switch self {
-            case .bar(let off), .strip(let off): off
-            case .notch: false
+            case .bar(let off), .strip(let off), .notch(let off): off
             }
         }
     }
 
     /// The entries in order. Open week calendar needs a week to open (`calendar`). Show the week appears only where
-    /// a week card is drawn: the bar or strip with plan limits off. Theme is everywhere, since every card is drawn in it.
+    /// a week card is drawn: with plan limits off. Theme is everywhere, since every card is drawn in it.
     /// Card is the plan cards'; week first is always about the week, so Big number and Water shows go with it. Big number and Water shows are the water cards'
     /// (the bar, the strip and the notch with plan limits on). Sign in… shows only while signed out.
     /// Each choice shows its check mark from the setting it sets.
@@ -59,7 +61,7 @@ public enum WidgetMenuModel {
             Entry(title: choice.label, command: .setTheme(choice), checked: choice == theme)
         }))
         switch surface {
-        case .bar(limitsOff: false), .strip(limitsOff: false), .notch:
+        case .bar(limitsOff: false), .strip(limitsOff: false), .notch(limitsOff: false):
             items.append(Entry(title: "Card", children: CardLayout.allCases.map { choice in
                 Entry(title: choice.label, command: .setCardLayout(choice), checked: choice == layout)
             }))
@@ -74,7 +76,7 @@ public enum WidgetMenuModel {
             items.append(Entry(title: "Pace mark", children: PaceMark.allCases.map { mark in
                 Entry(title: mark.label, command: .setPaceMark(mark), checked: mark == paceMark)
             }))
-        case .bar(limitsOff: true), .strip(limitsOff: true):
+        case .bar(limitsOff: true), .strip(limitsOff: true), .notch(limitsOff: true):
             if calendar { items.append(Entry(title: "Show the week", command: .setShowWeek(!showWeek), checked: showWeek)) }
         }
         items += [.divider, Entry(title: "Settings…", command: .openSettings)]

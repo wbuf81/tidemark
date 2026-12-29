@@ -329,11 +329,11 @@ private struct HourStrip: View {
 
     private func ticks(width: CGFloat) -> some View {
         let bw = width / 24
-        let marks: [(Int, String)] = [(0, "12 AM"), (6, "6 AM"), (12, "noon"), (18, "6 PM"), (24, "12 AM")]
+        let marks = Formatting().dayTicks
         return ZStack(alignment: .topLeading) {
             ForEach(Array(marks.enumerated()), id: \.offset) { _, m in
-                AnchoredLabel(x: CGFloat(m.0) * bw, y: 8, edge: m.0 == 0 ? .leading : (m.0 == 24 ? .trailing : .center)) {
-                    Text(m.1).font(Theme.font(12)).foregroundStyle(palette.faint)
+                AnchoredLabel(x: CGFloat(m.hour) * bw, y: 8, edge: m.hour == 0 ? .leading : (m.hour == 24 ? .trailing : .center)) {
+                    Text(m.label).font(Theme.font(12)).foregroundStyle(palette.faint)
                 }
             }
         }

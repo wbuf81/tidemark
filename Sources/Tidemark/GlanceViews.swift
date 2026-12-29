@@ -48,7 +48,7 @@ struct MessageCard: View {
         switch message.actionKind {
         case .retry: actions.refresh()
         case .signIn: actions.signIn()
-        case .signInAnother: actions.signOut(); actions.signIn()
+        case .signInAnother: actions.signInAnother()
         }
     }
 }
@@ -100,14 +100,16 @@ struct WidgetMenu: View {
     }
 
     private var surface: WidgetMenuModel.Surface {
-        notch ? .notch : model.vertical ? .strip(limitsOff: model.limitsOff) : .bar(limitsOff: model.limitsOff)
+        notch ? .notch(limitsOff: model.limitsOff) : model.vertical ? .strip(limitsOff: model.limitsOff) : .bar(limitsOff: model.limitsOff)
     }
 
     var body: some View {
         let entries = Self.entries(signedIn: model.signedIn, calendar: model.week != nil, settings: settings, surface: surface)
         ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
             if let title = entry.title {
-                if entry.children.isEmpty {
+                if entry.isToggle {
+                    Toggle(title, isOn: Binding(get: { entry.checked }, set: { _ in run(entry) }))
+                } else if entry.children.isEmpty {
                     Button(title) { run(entry) }
                 } else {
                     Menu(title) {

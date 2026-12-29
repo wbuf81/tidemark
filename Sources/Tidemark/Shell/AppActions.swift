@@ -18,6 +18,8 @@ struct AppActions {
     /// Opens first run's "What Tidemark reads" on its own, for a user who closed first run before choosing.
     var chooseSources: () -> Void = {}
     var signIn: () -> Void = {}
+    /// Forgets the session first, then opens sign-in: with the old one still there claude.ai would just use it again.
+    var signInAnother: () -> Void = {}
     var turnOnPlanLimits: () -> Void = {}
     var signOut: () -> Void = {}
     var quit: () -> Void = {}

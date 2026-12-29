@@ -101,11 +101,20 @@ public enum ShellCopy {
         .separator,
         item("refresh", "Refresh", key: "r"),
         .separator,
-        // With the menu bar icon off this is the only keyboard-reachable way to hide the widget (D12).
+        // With the menu bar icon off this is the only keyboard-reachable way to hide the widget (D12) and to bring it back.
         item("hideWidget", "Hide the Widget for an Hour"),
         .separator,
-        item("sidebar", "Show Sidebar", key: "s", [.command, .control]),
+        item("sidebar", "Hide Sidebar", key: "s", [.command, .control]),
     ]
+
+    /// What the View menu's two switching items say as it opens; nil for every other item.
+    public static func menuTitle(_ id: String, widgetHidden: Bool, sidebarShown: Bool) -> String? {
+        switch id {
+        case "hideWidget": widgetHidden ? "Show the Widget" : "Hide the Widget for an Hour"
+        case "sidebar": sidebarShown ? "Hide Sidebar" : "Show Sidebar"
+        default: nil
+        }
+    }
 
     public static let windowMenu: [MenuEntry] = [
         item("performMiniaturize:", "Minimize", key: "m"),
@@ -374,7 +383,7 @@ public enum ShellCopy {
     public static let firstRunLimitsTitle = "Show your plan’s limits?"
     public static let firstRunLimitsBody = "Tidemark can show your 5-hour window and week for each plan, and warn you before one runs out. It needs you to sign in to claude.ai in Tidemark’s own window."
     public static let firstRunDoneTitle = "You’re set"
-    public static let firstRunDoneBody = "Tidemark is beside your Dock and in the menu bar. Click either to open the window."
+    public static let firstRunDoneBody = "Tidemark is beside your Dock and in the menu bar. Click a plan for its details; right-click the widget for themes and more."
     public static let firstRunDoneNote = "Optional, in Settings: show what Claude Code is doing (hooks), launch at login, notifications."
 
     /// "Step 3 of 4 · optional"

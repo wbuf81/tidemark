@@ -36,18 +36,18 @@ import Testing
     }
 
     @Test func theNotchListsTheWaterCardChoicesAndHasNoWeekBandToToggle() {
-        #expect(titles(entries(.notch)) ==
+        #expect(titles(entries(.notch(limitsOff: false))) ==
                 ["Refresh now", "Hide for 1 hour", "Open week calendar", "Theme", "Card", "Big number", "Water shows", "Pace mark", "—", "Settings…", "—", "Quit Tidemark"])
     }
 
     @Test func noMenuOffersTideAnyMore() {
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch(limitsOff: false), .notch(limitsOff: true)] {
             #expect(!titles(entries(surface)).contains("Tide"))
         }
     }
 
     @Test func limitChoicesAreCheckedSubmenusSettingTheirLimit() {
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch(limitsOff: false)] {
             for big in WidgetLimit.allCases {
                 for water in WidgetLimit.allCases {
                     let list = entries(surface, big: big, water: water)
@@ -62,7 +62,7 @@ import Testing
     }
 
     @Test func paceMarkIsACheckedSubmenuOnTheWaterCardSurfaces() {
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch(limitsOff: false)] {
             for pace in PaceMark.allCases {
                 let list = entries(surface, pace: pace)
                 #expect(checked(list, "Pace mark") == [pace.label])
@@ -71,13 +71,13 @@ import Testing
             }
             #expect(checked(entries(surface), "Pace mark") == ["Edges"])
         }
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: true), .strip(limitsOff: true)] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: true), .strip(limitsOff: true), .notch(limitsOff: true)] {
             #expect(!titles(entries(surface)).contains("Pace mark"))
         }
     }
 
     @Test func themeIsACheckedSubmenuEverywhere() {
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch(limitsOff: false), .notch(limitsOff: true)] {
             for theme in WidgetTheme.allCases {
                 let list = entries(surface, theme: theme)
                 #expect(checked(list, "Theme") == [theme.label])
@@ -87,7 +87,7 @@ import Testing
     }
 
     @Test func weekFirstHidesTheChoicesItDecides() {
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .strip(limitsOff: false), .notch(limitsOff: false)] {
             let list = entries(surface, layout: .weekFirst)
             #expect(checked(list, "Card") == ["Week first"])
             #expect(!titles(list).contains("Big number") && !titles(list).contains("Water shows"))
@@ -97,8 +97,8 @@ import Testing
     }
 
     @Test func aSceneSaysLevelInsteadOfWater() {
-        #expect(titles(entries(.notch, theme: .tokyo)).contains("Level shows"))
-        #expect(!titles(entries(.notch, theme: .tokyo)).contains("Water shows"))
+        #expect(titles(entries(.notch(limitsOff: false), theme: .tokyo)).contains("Level shows"))
+        #expect(!titles(entries(.notch(limitsOff: false), theme: .tokyo)).contains("Water shows"))
     }
 
     @Test func showTheWeekIsCheckedWhileTheBandShowsAndTogglesIt() {
@@ -110,7 +110,7 @@ import Testing
     }
 
     @Test func everySurfaceKeepsRefreshHideSettingsAndQuit() {
-        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch] {
+        for surface in [WidgetMenuModel.Surface.bar(limitsOff: false), .bar(limitsOff: true), .strip(limitsOff: false), .strip(limitsOff: true), .notch(limitsOff: false), .notch(limitsOff: true)] {
             let list = titles(entries(surface, calendar: false))
             for title in ["Refresh now", "Hide for 1 hour", "Settings…", "Quit Tidemark"] { #expect(list.contains(title)) }
             #expect(!list.contains("Sign in…"))

@@ -79,6 +79,12 @@ public struct Formatting: Sendable {
         format(date, twentyFourHour ? "HH:mm" : calendar.component(.minute, from: date) == 0 ? "h a" : "h:mm a")
     }
 
+    /// The five hours marked under a day: "12 AM", "6 AM", "noon", "6 PM", "12 AM"; on a 24-hour clock "00:00" to "24:00".
+    public var dayTicks: [(hour: Int, label: String)] {
+        twentyFourHour ? [0, 6, 12, 18, 24].map { ($0, String(format: "%02d:00", $0)) }
+            : [(0, "12 AM"), (6, "6 AM"), (12, "noon"), (18, "6 PM"), (24, "12 AM")]
+    }
+
     /// "2:20pm" or "3pm", for the widget's notes; on a 24-hour clock "14:20".
     func shortTime(_ date: Date) -> String {
         if twentyFourHour { return format(date, "HH:mm") }

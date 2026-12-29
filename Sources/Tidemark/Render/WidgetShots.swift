@@ -298,7 +298,8 @@ enum WidgetShots: ShotProvider {
             ("The horizontal widget, plan limits off", "Claude Code's status card and the week card: Show the week (checked while the week card shows)", .bar(limitsOff: true)),
             ("The side strip, plan limits on", "the same water cards, stacked: Big number and Water shows", .strip(limitsOff: false)),
             ("The side strip, plan limits off", "the same as the horizontal widget with plan limits off", .strip(limitsOff: true)),
-            ("The notch", "the same water cards on black: Big number and Water shows; no week card to show or hide", .notch),
+            ("The notch", "the same water cards on black: Big number and Water shows; no week card to show or hide", .notch(limitsOff: false)),
+            ("The notch, plan limits off", "Show the week takes the plan cards' choices' place", .notch(limitsOff: true)),
         ]
         for (name, why, surface) in surfaces {
             let all = WidgetMenuModel.entries(signedIn: false, calendar: true, showWeek: true, surface: surface)

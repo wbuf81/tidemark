@@ -54,6 +54,8 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func show(_ section: MainSection? = nil, plan: String? = nil) {
         let window = self.window ?? makeWindow()
         let wasVisible = window.isVisible
+        // Kept for as long as the app runs: opened again, it is about now, not the week it was first opened in.
+        if !wasVisible, !window.isMiniaturized { viewModel.today() }
         // A window that was closed opens on the headline's row again.
         if !wasVisible { state.plan = nil }
         if let section { state.section = section }
@@ -88,6 +90,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     /// all data. (A change of week start reloads by itself.)
     func reload() { viewModel.reloadAll() }
 
+    var sidebarShown: Bool { state.sidebarShown }
     func toggleSidebar() { state.sidebarShown.toggle() }
 
     private func onWeek(_ act: (CalendarViewModel) -> Void) {

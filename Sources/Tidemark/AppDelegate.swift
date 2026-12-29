@@ -80,11 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                               open: { [weak self] in self?.mainWindow.show(.usage) },
                                               refresh: { [weak self] in self?.refreshEverything() },
                                               toggleWidget: { [weak self] in self?.toggleWidget() },
-                                              settings: { [weak self] in self?.settingsWindow.show() },
+                                              settings: { [weak self] in self?.settingsWindow.show(nil) },
                                               quit: { NSApp.terminate(nil) },
                                               openDetails: { [weak self] in self?.makeActions().openDetails($0, $1, $2) }))
         details.onOpenChange = { [weak self] in self?.statusItem.highlight(plan: $0) }
-        mainMenu = MainMenu(run: { [weak self] in self?.menuAction($0) })
+        mainMenu = MainMenu(run: { [weak self] in self?.menuAction($0) }, title: { [weak self] in
+            guard let self else { return nil }
+            return ShellCopy.menuTitle($0, widgetHidden: self.isHidden, sidebarShown: self.mainWindow.sidebarShown)
+        })
         NSApp.mainMenu = mainMenu.build()
 
         wireWindows()
@@ -155,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openSettings: { [weak self] in self?.settingsWindow.show($0) },
             chooseSources: { [weak self] in self?.firstRun.showSources() },
             signIn: { [weak self] in self?.session.showSignIn() },
+            signInAnother: { [weak self] in self?.signOut { self?.session.showSignIn() } },
             turnOnPlanLimits: { [weak self] in self?.askPlanLimits() },
             signOut: { [weak self] in self?.askSignOut() },
             quit: { NSApp.terminate(nil) },
@@ -204,6 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func refreshHub() {
         hub.hookState = hookFile.state()
         hub.launchesAtLogin = SMAppService.mainApp.status == .enabled
+        // Allowed in System Settings since: the warning has nothing left to say.
+        if hub.launchesAtLogin { hub.launchFailed = false }
         hub.dockAccessAllowed = dock?.dockAccessAllowed ?? false
         hub.legacyFound = calendar.findLegacy(in: importSource)
         if let folder = model.settings.sources.coworkLogFolder {
@@ -215,8 +221,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func wireWindows() {
-        mainWindow.onVisibilityChange = { [weak self] in self?.dockPresence.set(.main, visible: $0); self?.updateClock() }
-        settingsWindow.onVisibilityChange = { [weak self] in self?.dockPresence.set(.settings, visible: $0); self?.updateClock() }
+        // A closing window still counts as visible inside its own notification, so the clock looks a moment later.
+        func clockSoon() { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.updateClock() } } }
+        mainWindow.onVisibilityChange = { [weak self] in self?.dockPresence.set(.main, visible: $0); clockSoon() }
+        settingsWindow.onVisibilityChange = { [weak self] in self?.dockPresence.set(.settings, visible: $0); clockSoon() }
         firstRun.onVisibilityChange = { [weak self] in self?.dockPresence.set(.firstRun, visible: $0) }
         // The sign-in window and sheets that have no window to slide out of are windows too: they keep
         // the Dock icon and ⌘Tab while they're open.
@@ -280,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func menuAction(_ id: String) {
         switch id {
         case "updates": NSWorkspace.shared.open(AppIdentity.releasesURL)
-        case "settings": settingsWindow.show()
+        case "settings": settingsWindow.show(nil)
         case "quit": NSApp.terminate(nil)
         case "copySummary": mainWindow.copySummary()
         case "usage": mainWindow.show(.usage)
@@ -292,7 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "nextWeek": mainWindow.nextWeek()
         case "today": mainWindow.today()
         case "refresh": refreshEverything()
-        case "hideWidget": hideForAnHour()
+        case "hideWidget": toggleWidget()
         case "sidebar": mainWindow.toggleSidebar()
         case "help": NSWorkspace.shared.open(AppIdentity.releasesURL.deletingLastPathComponent())
         default: break
@@ -494,13 +502,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SignOutSheet.present(over: sheetParent) { [weak self] in self?.signOut() }
     }
 
-    private func signOut() {
+    private func signOut(then next: (() -> Void)? = nil) {
         // A round still running would finish after the sign-out and show its readings.
         poller.stop()
         Task {
             await session.signOut()
             model.signedOut()
             poller.start(immediately: false)
+            next?()
         }
     }
 

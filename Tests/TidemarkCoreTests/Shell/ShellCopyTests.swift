@@ -7,7 +7,7 @@ import Testing
         #expect(ShellCopy.mainMenus.map(\.title) == ["Tidemark", "File", "Edit", "View", "Window", "Help"])
         #expect(ShellCopy.lines(ShellCopy.viewMenu) == [
             "Usage ⌘1", "Week ⌘2", "Month ⌘3", "Trends ⌘4", "Names & Tags ⌘5", "-",
-            "Previous Week ⌘[", "Next Week ⌘]", "Today ⌘T", "-", "Refresh ⌘R", "-", "Hide the Widget for an Hour", "-", "Show Sidebar ⌃⌘S",
+            "Previous Week ⌘[", "Next Week ⌘]", "Today ⌘T", "-", "Refresh ⌘R", "-", "Hide the Widget for an Hour", "-", "Hide Sidebar ⌃⌘S",
         ])
         #expect(ShellCopy.lines(ShellCopy.appMenu) == [
             "About Tidemark", "Check for Updates…", "-", "Settings… ⌘,", "-", "Hide Tidemark ⌘H", "Hide Others ⌥⌘H",
@@ -223,5 +223,14 @@ import Testing
         let old = temp().appendingPathComponent(AppIdentity.legacyCoworkLogFolderNames[0])
         try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
         #expect(try CoworkLogFolder.prepare(chosen: old) == old)
+    }
+
+    @Test func theViewMenuBringsBackWhatItHid() {
+        func title(_ id: String, hidden: Bool, sidebar: Bool) -> String? { ShellCopy.menuTitle(id, widgetHidden: hidden, sidebarShown: sidebar) }
+        #expect(title("hideWidget", hidden: false, sidebar: true) == "Hide the Widget for an Hour")
+        #expect(title("hideWidget", hidden: true, sidebar: true) == "Show the Widget")
+        #expect(title("sidebar", hidden: true, sidebar: true) == "Hide Sidebar")
+        #expect(title("sidebar", hidden: true, sidebar: false) == "Show Sidebar")
+        #expect(title("usage", hidden: true, sidebar: false) == nil)
     }
 }
