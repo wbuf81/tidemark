@@ -11,6 +11,8 @@ public enum WidgetMenuModel {
         case setBigNumber(WidgetLimit)
         case setWaterShows(WidgetLimit)
         case setPaceMark(PaceMark)
+        case setTheme(WidgetTheme)
+        case setCardLayout(CardLayout)
     }
 
     /// One entry: an item, a divider when `title` is nil, or a submenu when it has `children`.
@@ -25,7 +27,7 @@ public enum WidgetMenuModel {
 
     /// Where the menu opens: each surface lists only what changes what it draws.
     public enum Surface: Equatable, Sendable {
-        /// The horizontal widget: water cards (Big number, Water shows, Pace mark), or with plan limits off Claude Code's
+        /// The horizontal widget: plan cards (Theme, Card, Big number, Water shows, Pace mark), or with plan limits off Claude Code's
         /// status card and the week card.
         case bar(limitsOff: Bool)
         /// The side strip: the same as the bar.
@@ -42,23 +44,33 @@ public enum WidgetMenuModel {
     }
 
     /// The entries in order. Open week calendar needs a week to open (`calendar`). Show the week appears only where
-    /// a week card is drawn: the bar or strip with plan limits off. Big number and Water shows are the water cards'
+    /// a week card is drawn: the bar or strip with plan limits off. Theme is everywhere, since every card is drawn in it.
+    /// Card is the plan cards'; week first is always about the week, so Big number and Water shows go with it. Big number and Water shows are the water cards'
     /// (the bar, the strip and the notch with plan limits on). Sign in… shows only while signed out.
     /// Each choice shows its check mark from the setting it sets.
     public static func entries(signedIn: Bool, calendar: Bool, showWeek: Bool,
                                surface: Surface = .bar(limitsOff: false),
                                bigNumber: WidgetLimit = .fiveHours, waterShows: WidgetLimit = .week,
-                               paceMark: PaceMark = .edges) -> [Entry] {
+                               paceMark: PaceMark = .edges,
+                               theme: WidgetTheme = .water, layout: CardLayout = .classic) -> [Entry] {
         var items = [Entry(title: "Refresh now", command: .refresh), Entry(title: "Hide for 1 hour", command: .hideForAnHour)]
         if calendar { items.append(Entry(title: "Open week calendar", command: .openWeekCalendar)) }
+        items.append(Entry(title: "Theme", children: WidgetTheme.allCases.map { choice in
+            Entry(title: choice.label, command: .setTheme(choice), checked: choice == theme)
+        }))
         switch surface {
         case .bar(limitsOff: false), .strip(limitsOff: false), .notch:
-            items.append(Entry(title: "Big number", children: WidgetLimit.allCases.map { limit in
-                Entry(title: limit.label, command: .setBigNumber(limit), checked: limit == bigNumber)
+            items.append(Entry(title: "Card", children: CardLayout.allCases.map { choice in
+                Entry(title: choice.label, command: .setCardLayout(choice), checked: choice == layout)
             }))
-            items.append(Entry(title: "Water shows", children: WidgetLimit.allCases.map { limit in
-                Entry(title: limit.label, command: .setWaterShows(limit), checked: limit == waterShows)
-            }))
+            if layout == .classic {
+                items.append(Entry(title: "Big number", children: WidgetLimit.allCases.map { limit in
+                    Entry(title: limit.label, command: .setBigNumber(limit), checked: limit == bigNumber)
+                }))
+                items.append(Entry(title: theme.levelTitle, children: WidgetLimit.allCases.map { limit in
+                    Entry(title: limit.label, command: .setWaterShows(limit), checked: limit == waterShows)
+                }))
+            }
             items.append(Entry(title: "Pace mark", children: PaceMark.allCases.map { mark in
                 Entry(title: mark.label, command: .setPaceMark(mark), checked: mark == paceMark)
             }))

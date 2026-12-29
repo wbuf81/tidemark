@@ -126,7 +126,7 @@ struct WidgetMenu: View {
         WidgetMenuModel.entries(signedIn: signedIn, calendar: calendar,
                                 showWeek: settings.showWeekBand, surface: surface,
                                 bigNumber: settings.bigNumber, waterShows: settings.waterShows,
-                                paceMark: settings.paceMark)
+                                paceMark: settings.paceMark, theme: settings.widgetTheme, layout: settings.cardLayout)
     }
 
     private func run(_ entry: WidgetMenuModel.Entry) {
@@ -141,6 +141,8 @@ struct WidgetMenu: View {
         case .setBigNumber(let limit): settings.bigNumber = limit
         case .setWaterShows(let limit): settings.waterShows = limit
         case .setPaceMark(let mark): settings.paceMark = mark
+        case .setTheme(let theme): settings.widgetTheme = theme
+        case .setCardLayout(let layout): settings.cardLayout = layout
         case nil: break
         }
     }

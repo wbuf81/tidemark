@@ -26,6 +26,9 @@ struct WidgetView: View {
 
     private var layoutWidth: CGFloat { width ?? model.layoutWidth }
 
+    private var theme: WidgetTheme { model.settings.widgetTheme }
+    private var messageFace: some View { MessageFace(theme: theme, k: k, moves: model.settings.idleMotion && gate.runs) }
+
     @StateObject private var gate = MotionGate()
     @Environment(\.renderStyle) private var renderStyle
 
@@ -39,7 +42,7 @@ struct WidgetView: View {
             let total = WidgetSizing.clampWidth(Double(layoutWidth), orgs: model.orgs.count)
             Group {
                 if let message = model.widgetMessage {
-                    ZStack { WaterFace(k: k); MessageCard(message: message, k: k, actions: actions, inset: 12) }
+                    ZStack { messageFace; MessageCard(message: message, k: k, actions: actions, inset: 12).onScene(theme) }
                         .frame(width: CGFloat(max(total, 230)) * k, height: model.widgetHeight)
                 } else {
                     let cardWidth = WaterLayout.cardWidth(total: total, count: model.orgs.count)
@@ -79,7 +82,7 @@ struct WidgetView: View {
                 LimitsOffCardsView(model: model, actions: actions, k: k, stackedWidth: w, height: CGFloat(WaterLayout.stripCardHeight(compact: compact)),
                                    windowRuns: gate.runs || renderStyle != .live)
             } else if let message = model.widgetMessage {
-                ZStack { WaterFace(k: k); StripMessage(message: message, size: size, k: k, actions: actions) }
+                ZStack { StripMessage(message: message, size: size, k: k, actions: actions).onScene(theme) }.background { messageFace }
                     .frame(width: w * k).frame(minHeight: height)
             } else {
                 VStack(spacing: CGFloat(WaterLayout.gap) * k) {

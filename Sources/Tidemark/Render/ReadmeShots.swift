@@ -286,7 +286,7 @@ struct ReadmeDetailsCard: View {
                             details: PlanDetails.make(reading: reading.adjusted(to: model.now), history: model.history, now: model.now,
                                                       formatting: model.formatting, thresholds: model.settings.thresholds, isOld: model.isOld(org)),
                             formatting: model.formatting, now: model.now, isOld: model.isOld(org), working: model.inUse(for: org),
-                            choices: model.waterChoices)
+                            choices: model.waterChoices, extras: model.weekFirstExtras(for: org))
         }
     }
 }

@@ -17,6 +17,7 @@ struct WaterPalette {
     /// The sky's middle colour (the face then runs top, mid at 55%, bottom), and the band this palette is for.
     var faceMid: Color? = nil
     var band: SkyBand? = nil
+    var isLight = false
 
     var faceGradient: Gradient {
         guard let faceMid else { return Gradient(colors: [faceTop, faceBottom]) }
@@ -33,7 +34,7 @@ struct WaterPalette {
         fg: hx(0x0B1220), dim: hx(0x566172), redInk: hx(0xB83A2E),
         // Deeper than the mockup's #A9DEFF top: white words sit on this water, and the pale top left them at about 1.6:1.
         top: hx(0x5AA8F5), mid: hx(0x3A86EE), bottom: hx(0x2A5FD8), back: hx(0xBFE1FF), glow: hx(0xA4C6FF), crest: .white,
-        backOpacity: 0.55, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.13)
+        backOpacity: 0.55, amber: hx(0xF0A020), red: hx(0xE5483A), stateGlow: 0.13, isLight: true)
 
     static func `for`(_ scheme: ColorScheme) -> WaterPalette { scheme == .dark ? .dark : .light }
 
@@ -72,8 +73,9 @@ struct WaterPalette {
     }
 
     /// The palette a card draws in: the sky's when it follows the time, else the theme's (the notch's always dark).
-    static func card(sky: SkyBand?, scheme: ColorScheme, dark: Bool = false) -> WaterPalette {
-        sky.map { WaterPalette.sky($0) } ?? .for(dark ? .dark : scheme)
+    static func card(sky: SkyBand?, scheme: ColorScheme, dark: Bool = false, theme: WidgetTheme = .water) -> WaterPalette {
+        if theme.isScene { return .scene(theme) }
+        return sky.map { WaterPalette.sky($0) } ?? .for(dark ? .dark : scheme)
     }
 }
 
@@ -677,9 +679,32 @@ struct WaterInk {
     let fg, dim, red: Color
     /// The copy over the water: white, with a soft blue shadow.
     let wet: Bool
+    /// The week-first card's verdict colours. On water they are the ordinary ink: no green or amber reads on every sky.
+    var good: Color, warn: Color
+    /// Words on a filled pill, and what stands behind an outlined one and an empty bar.
+    var onFg: Color, tagBack: Color, track: Color
+    /// The plan's name.
+    var name: Color
+    /// Words on a scene, with a dark halo.
+    var scene = false
 
-    static func dry(_ p: WaterPalette) -> WaterInk { WaterInk(fg: p.fg, dim: p.dim, red: p.redInk, wet: false) }
-    static let white = WaterInk(fg: .white, dim: .white.opacity(0.88), red: .white, wet: true)
+    static func dry(_ p: WaterPalette) -> WaterInk {
+        let light = p.band.map(SkyTime.isLight) ?? p.isLight
+        return WaterInk(fg: p.fg, dim: p.dim, red: p.redInk, wet: false, good: p.fg, warn: p.fg, onFg: light ? .white : hx(0x0B1220),
+                        tagBack: .clear, track: p.fg.opacity(0.18), name: p.dim)
+    }
+    static let white = WaterInk(fg: .white, dim: .white.opacity(0.88), red: .white, wet: true, good: .white, warn: .white, onFg: hx(0x0B1220),
+                                tagBack: .clear, track: .white.opacity(0.25), name: .white.opacity(0.88))
+    static let onScene = WaterInk(fg: .white, dim: .white.opacity(0.88), red: hx(0xFFABA2), wet: false, good: hx(0x8DF0B0), warn: hx(0xFFC861),
+                                  onFg: hx(0x0B0912), tagBack: hx(0x05030C, 0.7), track: hx(0x05030C, 0.8), name: .white, scene: true)
+}
+
+/// What the week-first card says beyond the readings: when the week runs out at this pace (if before its reset), which plan
+/// to use, and the 5-hour % the switch rules stop using a plan at.
+struct WeekFirstExtras {
+    var runsOut: Date?
+    var tag: CardTag?
+    var hotFrom = Thresholds().eligibleSessionBelow
 }
 
 /// Everything one water card reads, as plain values: the widget's bar, strip and open notch make it from the model,
@@ -704,6 +729,7 @@ struct WaterCardData {
     var problem: RefreshProblem?
     /// The card as one sentence, for VoiceOver and the tooltip.
     var label: String
+    var extras = WeekFirstExtras()
 
     /// The water's % (whole, as the card draws it): the week's or the 5 hours' by the setting.
     private func waterLevel(_ choices: WaterChoices) -> Double {
@@ -717,6 +743,17 @@ struct WaterCardData {
         guard glance != nil else { return nil }
         let pace = PaceMarkLayout.evenPace(shows: choices.shows, weekReset: weekReset, fiveReset: fiveReset, now: now)
         return PaceMarkLayout.visible(style: choices.pace, level: waterLevel(choices), old: old, evenPace: pace) ? pace : nil
+    }
+
+    /// The week-first card's words for this reading.
+    func weekFirst(_ glance: Glance) -> WeekFirstCard {
+        WeekFirstCard.make(week: glance.week.used ?? 0, five: glance.session.used ?? 0, weekReset: weekReset, fiveReset: fiveReset,
+                           runsOut: extras.runsOut, hotFrom: extras.hotFrom, old: old, now: now, formatting: formatting)
+    }
+
+    /// The pill's sentence for the card's label, on the cards that draw it.
+    func tagWords(_ choices: WaterChoices) -> String {
+        choices.layout == .weekFirst && glance != nil && !old ? extras.tag?.words ?? "" : ""
     }
 
     /// The pace mark's sentence for the card's label (with its leading space), or nothing without a mark.
@@ -735,12 +772,25 @@ struct WaterChoices: Equatable {
     /// The sky follows the time of day, and idle water moves gently (Settings → Widget).
     var sky = true
     var idle = true
+    var theme = WidgetTheme.water
+    var layout = CardLayout.classic
 }
 
 extension AppModel {
+    /// The settings as the cards use them: a week-first card is about the week whatever Big number and Water shows say.
     var waterChoices: WaterChoices {
-        WaterChoices(big: settings.bigNumber, shows: settings.waterShows, bubbles: settings.bubblesWhileWorking,
-                     pace: settings.paceMark, sky: settings.skyFollowsTime, idle: settings.idleMotion)
+        let limits = settings.cardLayout.limits(big: settings.bigNumber, shows: settings.waterShows)
+        return WaterChoices(big: limits.big, shows: limits.shows, bubbles: settings.bubblesWhileWorking,
+                     pace: settings.paceMark, sky: settings.skyFollowsTime, idle: settings.idleMotion,
+                     theme: settings.widgetTheme, layout: settings.cardLayout)
+    }
+
+    /// What the week-first card adds for `org`: the same forecast and switch advice as the notifications.
+    func weekFirstExtras(for org: Org) -> WeekFirstExtras {
+        let best = SwitchAdvisor.bestPlan(statuses, now: now, settings.thresholds)
+        return WeekFirstExtras(runsOut: forecast(for: org)?.runsOutAt,
+                               tag: CardTag.of(org: org.id, plans: orgs.count, claudeCodeOrg: claudeCodeOrg, advised: advice?.target.id, best: best),
+                               hotFrom: settings.thresholds.eligibleSessionBelow)
     }
 
     /// The sky the cards are under now (nil with the sky off). A render may say where the clock is.
@@ -755,7 +805,8 @@ extension AppModel {
             weekReset: reading?.weekResetsAt, fiveReset: reading?.sessionResetsAt, fiveNote: glance.map { glanceNote($0.session) } ?? "",
             now: now, formatting: formatting, problem: orgProblems[org.id],
             label: summary(for: org) + (codeMood(for: org).map { " Claude Code: \($0.word)." } ?? ""))
-        data.label += data.paceWords(waterChoices)
+        data.extras = weekFirstExtras(for: org)
+        data.label += data.paceWords(waterChoices) + data.tagWords(waterChoices)
         return data
     }
 }
@@ -809,8 +860,14 @@ struct WaterCardView: View {
 
     private func whole(_ limit: GlanceLimit?) -> Double { Double(Int((limit?.used ?? 0).rounded())) }
 
-    private var band: SkyBand? { SkyBands.current(on: choices.sky, now: data.now, render: renderBand) }
-    private var palette: WaterPalette { WaterPalette.card(sky: band, scheme: scheme, dark: style.darkFace) }
+    private var theme: WidgetTheme { choices.theme }
+    /// Only water lives under the sky.
+    private var band: SkyBand? { theme.isScene ? nil : SkyBands.current(on: choices.sky, now: data.now, render: renderBand) }
+    private var palette: WaterPalette { WaterPalette.card(sky: band, scheme: scheme, dark: style.darkFace, theme: theme) }
+
+    private func frameInterval(working: Bool) -> Double {
+        theme.isScene ? SceneMotion.frameInterval(working: working) : SkyMotion.frameInterval(working: working)
+    }
 
     var body: some View {
         let glance = data.glance
@@ -828,7 +885,7 @@ struct WaterCardView: View {
         // card opened at the screen's left edge), and the appear/disappear hooks fire on every switch.
         ZStack {
             if let state, state.running(at: Date()) {
-                TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: true))) { context in
+                TimelineView(.animation(minimumInterval: frameInterval(working: true))) { context in
                     card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
                 }
             } else if idleRuns, let state {
@@ -838,7 +895,7 @@ struct WaterCardView: View {
                         card(glance, old: old, level: level, inUse: inUse, state: state, now: Date(timeIntervalSinceReferenceDate: time))
                     }
                 } else {
-                    TimelineView(.animation(minimumInterval: SkyMotion.frameInterval(working: false))) { context in
+                    TimelineView(.animation(minimumInterval: frameInterval(working: false))) { context in
                         card(glance, old: old, level: level, inUse: inUse, state: state, now: context.date)
                     }
                 }
@@ -859,31 +916,63 @@ struct WaterCardView: View {
         let p = palette
         let shape = RoundedRectangle(cornerRadius: style.radius * k, style: .continuous)
         return GeometryReader { geo in
+            let room = Double(geo.size.height / k)
             ZStack(alignment: .topLeading) {
-                if style.face { WaterFace(k: k, radius: CGFloat(style.radius), dark: style.darkFace, sky: band) }
-                else if band != nil { Rectangle().fill(LinearGradient(gradient: p.faceGradient, startPoint: .top, endPoint: .bottom)) }
-                if let glance {
-                    let spec = spec(height: geo.size.height / k, old: old, level: level, inUse: inUse, state: state, now: now, p: p)
-                    Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
-                        .clipShape(shape).accessibilityHidden(true)
-                    if let pace = data.paceNow(choices) {
-                        paceMark(pace, spec: spec, glance: glance, old: old, state: state, now: now, p: p, shape: shape)
-                    }
-                    // Two copies of the words, split along the front wave: ordinary above it, white where the water
-                    // covers them. An old reading's faint water leaves the ordinary copy whole.
-                    if !old, spec.level > 0 {
-                        words(glance, old: old, ink: .dry(p), state: state, now: now)
-                            .mask { WaterWave(spec: spec, water: false) }
-                        words(glance, old: old, ink: .white, state: state, now: now)
-                            .mask { WaterWave(spec: spec, water: true) }
-                            .accessibilityHidden(true)
-                    } else {
-                        words(glance, old: old, ink: .dry(p), state: state, now: now)
-                    }
+                if theme.isScene {
+                    sceneCard(glance, size: geo.size, old: old, level: level, inUse: inUse, state: state, now: now, p: p, shape: shape)
+                        .environment(\.colorScheme, .dark)
                 } else {
-                    missing(old: old, p: p)
+                    if style.face { WaterFace(k: k, radius: CGFloat(style.radius), dark: style.darkFace, sky: band) }
+                    else if band != nil { Rectangle().fill(LinearGradient(gradient: p.faceGradient, startPoint: .top, endPoint: .bottom)) }
+                    if let glance {
+                        let spec = spec(height: geo.size.height / k, old: old, level: level, inUse: inUse, state: state, now: now, p: p)
+                        Canvas { ctx, size in WaterDrawing.draw(&ctx, size: size, spec: spec) }
+                            .clipShape(shape).accessibilityHidden(true)
+                        if let pace = data.paceNow(choices) {
+                            paceMark(pace, spec: spec, glance: glance, room: room, old: old, state: state, now: now, p: p, shape: shape)
+                        }
+                        // Two copies of the words, split along the front wave: ordinary above it, white where the water
+                        // covers them. An old reading's faint water leaves the ordinary copy whole.
+                        if !old, spec.level > 0 {
+                            words(glance, room: room, old: old, ink: .dry(p), state: state, now: now)
+                                .mask { WaterWave(spec: spec, water: false) }
+                            words(glance, room: room, old: old, ink: .white, state: state, now: now)
+                                .mask { WaterWave(spec: spec, water: true) }
+                                .accessibilityHidden(true)
+                        } else {
+                            words(glance, room: room, old: old, ink: .dry(p), state: state, now: now)
+                        }
+                    } else {
+                        missing(old: old, ink: .dry(p))
+                    }
                 }
             }
+        }
+    }
+
+    /// The card as a scene: the scene with the level in it, the pace mark, and one copy of the words on a soft shade.
+    @ViewBuilder
+    private func sceneCard(_ glance: Glance?, size: CGSize, old: Bool, level: Double, inUse: Bool, state: WaterState?, now: Date?,
+                           p: WaterPalette, shape: RoundedRectangle) -> some View {
+        let room = Double(size.height / k)
+        let shown = state.map { $0.level(at: now) } ?? level
+        let clock = state.map { $0.clock(at: now) } ?? (inUse ? renderMotion?.clock : nil) ?? 0
+        let spec = SceneSpec(theme: theme, width: Double(width) * SceneMotion.height / max(room, 1),
+                             y: SceneMotion.level(cardHeight: room, used: glance == nil ? 0 : shown),
+                             phase: SceneMotion.phase(time: now?.timeIntervalSinceReferenceDate, clock: clock, idle: choices.idle && !reduceMotion),
+                             works: inUse && !old, out: level >= 99.5 || (glance?.week.used ?? 0) >= 100, old: old)
+        Canvas { ctx, size in SceneDrawing.draw(ctx, size: size, spec: spec) }
+            .clipShape(shape).accessibilityHidden(true)
+        if style.face { shape.strokeBorder(p.border, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
+        if let glance {
+            if let pace = data.paceNow(choices) {
+                // The mark's own drawing takes a water spec, for its size alone.
+                let water = self.spec(height: CGFloat(room), old: old, level: level, inUse: false, state: state, now: now, p: p)
+                paceMark(pace, spec: water, glance: glance, room: room, old: old, state: state, now: now, p: p, shape: shape)
+            }
+            words(glance, room: room, old: old, ink: .onScene, state: state, now: now)
+        } else {
+            missing(old: old, ink: .onScene)
         }
     }
 
@@ -899,17 +988,22 @@ struct WaterCardView: View {
     /// The pace mark: over the water, under the words. Ink where it is in the air, white where the water covers it,
     /// split along the moving front wave like the words; the mark itself stays still. The dotted styles step around
     /// the words.
-    private func paceMark(_ pace: Double, spec: WaterSpec, glance: Glance, old: Bool, state: WaterState?, now: Date?,
+    private func paceMark(_ pace: Double, spec: WaterSpec, glance: Glance, room: Double, old: Bool, state: WaterState?, now: Date?,
                           p: WaterPalette, shape: RoundedRectangle) -> some View {
         let style = choices.pace
         let marks = ZStack {
-            PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: p.fg, radius: self.style.radius)
-                .mask { WaterWave(spec: spec, water: false) }
-            PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: .white, radius: self.style.radius)
-                .mask { WaterWave(spec: spec, water: true) }
+            if theme.isScene {
+                PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: .white, radius: self.style.radius)
+                    .shadow(color: .black.opacity(0.9), radius: 0.8 * k)
+            } else {
+                PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: p.fg, radius: self.style.radius)
+                    .mask { WaterWave(spec: spec, water: false) }
+                PaceMarkInk(style: choices.pace, pace: pace, spec: spec, color: .white, radius: self.style.radius)
+                    .mask { WaterWave(spec: spec, water: true) }
+            }
         }
         return ZStack {
-            if style == .ghost, spec.level > pace { PaceWarm(pace: pace, spec: spec) }
+            if style == .ghost, spec.level > pace { PaceWarm(pace: pace, spec: spec).opacity(theme.isScene ? 0.55 : 1) }
             if style == .edges {
                 marks
             } else {
@@ -917,7 +1011,7 @@ struct WaterCardView: View {
                     ZStack {
                         Color.black
                         ForEach(0..<Self.cutOffsets.count, id: \.self) { i in
-                            words(glance, old: old, ink: .dry(p), state: state, now: now)
+                            words(glance, room: room, old: old, ink: .dry(p), state: state, now: now)
                                 .offset(x: Self.cutOffsets[i].x * k, y: Self.cutOffsets[i].y * k)
                                 .blendMode(.destinationOut)
                         }
@@ -934,6 +1028,7 @@ struct WaterCardView: View {
         // How far down the words reach: the sun's or moon's path on the water begins under them.
         var bottom = style.padTop + style.nameRow + style.nameGap + fit.bigSize
         if compact ? fit.otherLine : fit.bottomRow { bottom += style.rowGap + style.smallLine }
+        if weekFirst { bottom = 66 * Double(weekFirstScale) }
         return WaterSpec(
             plan: data.id, width: width, height: height,
             level: state.map { $0.level(at: now) } ?? level, old: old, palette: p,
@@ -947,10 +1042,15 @@ struct WaterCardView: View {
     }
 
     private func nameRow(old: Bool, ink: WaterInk) -> some View {
-        HStack(spacing: 5 * k) {
+        HStack(spacing: (width < 60 ? 3 : 5) * k) {
             StateShape(data.state, hollow: old, size: (style.face ? 8 : 9) * k)
             Text(WaterLayout.nameInitialOnly(cardWidth: Double(width)) ? String(data.name.prefix(1)) : data.name)
-                .font(.system(size: style.nameSize * k, weight: style.nameWeight)).foregroundStyle(ink.dim).lineLimit(1).truncationMode(.tail)
+                .font(theme.font(style.nameSize * k, style.nameWeight)).foregroundStyle(ink.name).lineLimit(1).truncationMode(.tail)
+                .fixedSize(horizontal: WaterLayout.nameInitialOnly(cardWidth: Double(width)), vertical: false)
+            if compact, choices.layout == .weekFirst, !old, data.extras.tag == .switchTo {
+                if width >= 60 { Spacer(minLength: 0) }
+                CardTagPill(tag: .switchTo, theme: theme, ink: ink, k: k, arrowOnly: true)
+            }
         }
         .frame(height: style.nameRow * k)
     }
@@ -961,13 +1061,32 @@ struct WaterCardView: View {
         return text.hasSuffix("%") ? String(text.dropLast()) : text
     }
 
+    /// The week-first card, where there is room for it; a compact card keeps its two lines, the week big.
+    private var weekFirst: Bool { choices.layout == .weekFirst && !compact }
+    /// The details card's header sets the same words larger.
+    private var weekFirstScale: CGFloat { style.face ? 1 : 1.55 }
+
+    /// The card's words in one ink, lifted off what they stand on.
+    private func words(_ glance: Glance, room: Double, old: Bool, ink: WaterInk, state: WaterState?, now: Date?) -> some View {
+        Group {
+            if weekFirst {
+                WeekFirstWords(name: data.name, state: data.state, old: old, card: data.weekFirst(glance), tag: old ? nil : data.extras.tag,
+                               theme: theme, ink: ink, counting: state?.counting(at: now), fit: WeekFirstCard.fit(room: room / Double(weekFirstScale)), narrow: width < 110,
+                               k: k * weekFirstScale)
+            } else {
+                classicWords(glance, old: old, ink: ink, state: state, now: now)
+            }
+        }
+        .modifier(WordsLift(ink: ink, k: k))
+    }
+
     /// All the card's words in one ink: the same layout both times, so the two copies line up.
-    private func words(_ glance: Glance, old: Bool, ink: WaterInk, state: WaterState?, now: Date?) -> some View {
+    private func classicWords(_ glance: Glance, old: Bool, ink: WaterInk, state: WaterState?, now: Date?) -> some View {
         let weekOut = (glance.week.used ?? 0) >= 100
         let bigLimit = choices.big
         let big = bigLimit == .week ? glance.week : glance.session
         let small = bigLimit == .week ? glance.session : glance.week
-        let readsOut = WaterLayout.bigReadsOut(big: bigLimit, weekOut: weekOut)
+        let readsOut = WaterLayout.bigReadsOut(big: bigLimit, weekOut: weekOut) || (choices.layout == .weekFirst && weekOut)
         let dayOnly = !readsOut && WaterLayout.dayOnly(bigPercent: Int((big.used ?? 0).rounded()), strip: style.weekResetDayOnly)
         let fiveNote = data.fiveNote
         // Red ink is the 5 hours' alone, and not once the week is out (the card says so already).
@@ -978,9 +1097,9 @@ struct WaterCardView: View {
         let smallLine = Text(WaterLayout.label(bigLimit.other) + " ").foregroundColor(ink.dim)
             + Text(small.percentText).fontWeight(.medium).foregroundColor(inkFor(small))
         let bigView = readsOut
-            ? Text(bigText).font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? ink.dim : ink.fg)
-            : Text(bigText).font(.system(size: fit.bigSize * k, weight: .thin)).foregroundColor(old ? ink.dim : inkFor(big))
-                + Text("%").font(.system(size: style.percentSize * k, weight: .regular)).foregroundColor(ink.dim)
+            ? Text(bigText).font(theme.font(fit.bigSize * k, theme.bigWeight)).foregroundColor(old ? ink.dim : ink.fg)
+            : Text(bigText).font(theme.font(fit.bigSize * k, theme.bigWeight)).foregroundColor(old ? ink.dim : inkFor(big))
+                + Text("%").font(theme.font(style.percentSize * k, .regular)).foregroundColor(ink.dim)
         let lineHeight = style.smallLine * k
         let content = VStack(alignment: .leading, spacing: 0) {
             nameRow(old: old, ink: ink)
@@ -998,41 +1117,57 @@ struct WaterCardView: View {
                             Text(line).foregroundStyle(ink.dim).frame(height: lineHeight)
                         }
                     }
-                    .font(.system(size: style.smallSize * k)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(theme.font(style.smallSize * k)).lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.bottom, 1 * k)
                 }
             }
             if compact, fit.otherLine {
                 Spacer().frame(height: style.rowGap * k)
-                smallLine.font(.system(size: style.smallSize * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: lineHeight)
+                smallLine.font(theme.font(style.smallSize * k)).lineLimit(1).minimumScaleFactor(0.8).frame(height: lineHeight)
             }
             if !compact, fit.bottomRow,
                let line = WaterLayout.bottomRow(big: bigLimit, weekOut: weekOut, fiveNote: fiveNote, weekReset: data.weekReset,
                                                 now: data.now, formatting: data.formatting) {
                 Spacer().frame(height: style.rowGap * k)
-                Text(line).font(.system(size: style.smallSize * k)).foregroundStyle(ink.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: lineHeight)
+                Text(line).font(theme.font(style.smallSize * k)).foregroundStyle(ink.dim).lineLimit(1).minimumScaleFactor(0.8).frame(height: lineHeight)
             }
         }
         .monospacedDigit()
         .padding(.top, style.padTop * k).padding(.leading, style.padLeading * k).padding(.trailing, style.padTrailing * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        return content.shadow(color: ink.wet ? hx(0x0A1E5A, 0.35) : .clear, radius: 1 * k, x: 0, y: 1 * k)
+        return content
     }
 
-    private func missing(old: Bool, p: WaterPalette) -> some View {
+    private func missing(old: Bool, ink: WaterInk) -> some View {
         let problem = data.problem
-        let ink = WaterInk.dry(p)
         return VStack(alignment: .leading, spacing: 2 * k) {
             nameRow(old: old, ink: ink)
-            Text(problem == nil ? "No reading yet" : "Couldn’t read").font(.system(size: 11 * k, weight: .semibold))
-                .foregroundStyle(p.fg).lineLimit(1)
+            Text(problem == nil ? "No reading yet" : "Couldn’t read").font(theme.font(11 * k, .semibold))
+                .foregroundStyle(ink.fg).lineLimit(1)
             if let problem, !compact {
                 let text = UsageCopy.short(problem)
-                Text(text.prefix(1).uppercased() + text.dropFirst()).font(.system(size: 10 * k)).foregroundStyle(p.dim).lineLimit(2)
+                Text(text.prefix(1).uppercased() + text.dropFirst()).font(theme.font(10 * k)).foregroundStyle(ink.dim).lineLimit(2)
             }
         }
         .padding(.top, style.padTop * k).padding(.leading, style.padLeading * k).padding(.trailing, style.padTrailing * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(WordsLift(ink: ink, k: k))
+    }
+}
+
+/// Words over water carry a soft blue shadow; words on a scene a dark halo, so they read over whatever passes behind them.
+private struct WordsLift: ViewModifier {
+    let ink: WaterInk
+    let k: CGFloat
+
+    func body(content: Content) -> some View {
+        if ink.scene {
+            content.compositingGroup()
+                .shadow(color: hx(0x05030C, 0.95), radius: 0.7 * k)
+                .shadow(color: hx(0x05030C, 0.75), radius: 1.6 * k)
+        } else {
+            content.shadow(color: ink.wet ? hx(0x0A1E5A, 0.35) : .clear, radius: 1 * k, x: 0, y: 1 * k)
+        }
     }
 }
 

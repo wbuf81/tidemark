@@ -58,6 +58,9 @@ final class Settings: ObservableObject {
     @Published var waterShows: WidgetLimit { didSet { defaults.set(waterShows.rawValue, forKey: "waterShows") } }
     /// How the water cards mark the even pace: where the water would stand now if the limit were used evenly.
     @Published var paceMark: PaceMark { didSet { defaults.set(paceMark.rawValue, forKey: "paceMark") } }
+    /// What the cards are drawn as (water, or one of the scenes), and how their words are set.
+    @Published var widgetTheme: WidgetTheme { didSet { defaults.set(widgetTheme.rawValue, forKey: "widgetTheme") } }
+    @Published var cardLayout: CardLayout { didSet { defaults.set(cardLayout.rawValue, forKey: "cardLayout") } }
     /// The week card of the widget with plan limits off; off leaves it out.
     @Published var showWeekBand: Bool { didSet { defaults.set(showWeekBand, forKey: "showWeekBand") } }
     /// Bubbles rise in a plan's water while Claude Code works on it. Before the in-use styles went, "Off" was a style:
@@ -126,6 +129,8 @@ final class Settings: ObservableObject {
         bigNumber = WidgetLimit(rawValue: defaults.string(forKey: "bigNumber") ?? "") ?? .fiveHours
         waterShows = WidgetLimit(rawValue: defaults.string(forKey: "waterShows") ?? "") ?? .week
         paceMark = PaceMark(rawValue: defaults.string(forKey: "paceMark") ?? "") ?? .edges
+        widgetTheme = WidgetTheme(rawValue: defaults.string(forKey: "widgetTheme") ?? "") ?? .water
+        cardLayout = CardLayout(rawValue: defaults.string(forKey: "cardLayout") ?? "") ?? .classic
         showWeekBand = defaults.object(forKey: "showWeekBand") as? Bool ?? true
         bubblesWhileWorking = defaults.object(forKey: "bubblesWhileWorking") as? Bool ?? (defaults.string(forKey: "effectStyle") != "off")
         skyFollowsTime = defaults.object(forKey: "skyFollowsTime") as? Bool ?? true
@@ -168,7 +173,8 @@ final class Settings: ObservableObject {
         widgetWidth = fresh.widgetWidth; stripWidth = fresh.stripWidth; fitBesideDock = fresh.fitBesideDock
         measureDock = fresh.measureDock; displayMode = fresh.displayMode; notchLook = fresh.notchLook
         notchPlace = fresh.notchPlace; notchOpensTo = fresh.notchOpensTo; notchRim = fresh.notchRim
-        notchWidth = fresh.notchWidth; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; paceMark = fresh.paceMark; showWeekBand = fresh.showWeekBand; bubblesWhileWorking = fresh.bubblesWhileWorking
+        notchWidth = fresh.notchWidth; bigNumber = fresh.bigNumber; waterShows = fresh.waterShows; paceMark = fresh.paceMark
+        widgetTheme = fresh.widgetTheme; cardLayout = fresh.cardLayout; showWeekBand = fresh.showWeekBand; bubblesWhileWorking = fresh.bubblesWhileWorking
         skyFollowsTime = fresh.skyFollowsTime; idleMotion = fresh.idleMotion
         themeChoice = fresh.themeChoice; showModelRows = fresh.showModelRows; showSessionRows = fresh.showSessionRows
         wallpaperDay = fresh.wallpaperDay; wallpaperNight = fresh.wallpaperNight

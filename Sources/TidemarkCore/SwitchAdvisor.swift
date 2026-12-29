@@ -43,6 +43,11 @@ public enum SwitchAdvisor {
         }
     }
 
+    /// The plan the rules pick now, among those with a current reading; nil when none has room.
+    public static func bestPlan(_ orgs: [OrgStatus], now: Date, _ t: Thresholds) -> String? {
+        best(orgs.filter { $0.reading.isFresh(now: now) }, now: now, t)?.org.id
+    }
+
     /// Only orgs with a current reading count: an old one can look emptier than the org is.
     public static func advice(_ orgs: [OrgStatus], claudeCodeOrg: String?, now: Date,
                               formatting: Formatting, _ t: Thresholds) -> Advice? {

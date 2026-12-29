@@ -14,7 +14,7 @@ public struct WeekForecast: Equatable, Sendable {
     var runsOutEarlyByHours: Double?
     /// The current pace fills the limit before it resets (whatever colour the plan is: a nearly-out plan still fills early).
     public var fillsBeforeReset: Bool { runsOutEarlyByHours != nil }
-    var runsOutAt: Date?
+    public internal(set) var runsOutAt: Date?
     /// The pace that uses exactly everything by reset.
     var useItAllPerHour: Double
     /// How much more to use before local midnight to stay on the use-it-all pace.

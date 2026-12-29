@@ -115,14 +115,14 @@ private struct NotchRestContent: View {
 
     private func orgView(_ org: Org) -> some View {
         let glance = model.glance(for: org)
-        let old = model.isOld(org)
+        let old = model.isOld(org), choices = model.waterChoices
         return HStack(spacing: 5 * k) {
             if let glance {
                 let five = Double(Int((glance.session.used ?? 0).rounded())), week = Double(Int((glance.week.used ?? 0).rounded()))
-                NotchTankView(level: WaterLayout.waterLevel(shows: model.settings.waterShows, five: five, week: week), old: old, k: k,
+                NotchTankView(level: WaterLayout.waterLevel(shows: choices.shows, five: five, week: week), old: old, k: k,
                               working: model.settings.bubblesWhileWorking && model.waterData(for: org).working,
-                              band: model.skyBand(render: renderBand))
-                Text(NotchTank.text(big: model.settings.bigNumber, five: five, week: week))
+                              band: model.skyBand(render: renderBand), theme: choices.theme)
+                Text(NotchTank.text(big: choices.big, five: five, week: week))
                     .font(.system(size: 11.5 * k, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(old ? Palette.notchDim : Palette.notchBright).fixedSize()
             } else {
@@ -146,6 +146,7 @@ struct NotchTankView: View {
     var working = false
     /// The sky the water takes its colours from (nil: the plain dark gradient).
     var band: SkyBand? = nil
+    var theme = WidgetTheme.water
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.renderStyle) private var renderStyle
@@ -165,7 +166,7 @@ struct NotchTankView: View {
 
     private func glass(bob: Double) -> some View {
         let w = CGFloat(NotchTank.width), h = CGFloat(NotchTank.height)
-        let p = WaterPalette.card(sky: band, scheme: .dark)
+        let p = WaterPalette.card(sky: band, scheme: .dark, theme: theme)
         return Canvas { ctx, size in
             var c = ctx
             c.scaleBy(x: size.width / w, y: size.height / h)

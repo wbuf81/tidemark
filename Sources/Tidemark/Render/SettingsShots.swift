@@ -78,6 +78,12 @@ enum SettingsShots: ShotProvider {
             shot(.widget, "widget", "Show as Widget: position, layout, width (no tick marks), Big number, Water shows, text size, Dock fitting, and one Bubbles while Claude Code works switch") {
                 hub($0, model: on())
             },
+            shot(.widget, "scene-week-first", "Theme set to Tokyo 99 and Card to Week first: Big number and the level choice go (the card is always about the week), and the captions speak of the scene") {
+                hub($0, model: on { $0.settings.widgetTheme = .tokyo; $0.settings.cardLayout = .weekFirst })
+            },
+            shot(.widget, "scene-classic", "Theme set to Night drive with the Classic card: Water shows reads Level shows") {
+                hub($0, model: on { $0.settings.widgetTheme = .drive })
+            },
             shot(.widget, "week-off", "Plan limits off, Show the week switched off: the only widget Settings row that is about the week, and the widget leaves the week card out") {
                 hub($0, model: { let m = stage.mock([], mood: .tool, week: stage.mockWeek()); m.settings.planLimits = false; m.settings.showWeekBand = false; return m }())
             },

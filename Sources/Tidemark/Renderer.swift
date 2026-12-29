@@ -43,11 +43,11 @@ extension ShotProvider {
 enum Renderer {
     /// Every provider, in the order of index.md.
     static let catalog: [ShotProvider.Type] = [
-        WidgetShots.self, NotchShots.self, UsageShots.self, DetailsShots.self, WindowShots.self,
+        WidgetShots.self, ThemeShots.self, NotchShots.self, UsageShots.self, DetailsShots.self, WindowShots.self,
         SettingsShots.self, ShellShots.self, SharedShots.self, ReadmeShots.self,
     ]
 
-    static func render(to dir: URL) {
+    static func render(to dir: URL, only: [String]? = nil) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let stage = RenderStage()
         defer { stage.cleanUp() }
@@ -56,7 +56,7 @@ enum Renderer {
         var texts: [(name: String, text: String)] = []
         for provider in catalog {
             var lines: [String] = []
-            for shot in provider.shots(stage) {
+            for shot in provider.shots(stage) where only?.contains(shot.screen) ?? true {
                 for look in [shot.byLook ? "clean" : nil] {
                     for dark in [false, true] {
                         let name = [shot.screen, shot.state, look, dark ? "dark" : "light"]

@@ -23,16 +23,34 @@ struct WidgetTab: View {
 
     var body: some View {
         Form {
+            Section("Look") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("Theme", selection: $settings.widgetTheme) {
+                        ForEach(WidgetTheme.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Caption("Every card is drawn in it. Or right-click the \(place)")
+                }
+                if !model.limitsOff {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Picker("Card", selection: $settings.cardLayout) {
+                            ForEach(CardLayout.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
+                        Caption("Week first: the week big, whether it will last, and which plan to use")
+                    }
+                }
+            }
             Section("Display") {
                 if settings.displayMode == .notch { notch } else { widget }
                 skyChoices
             }
             Section("In use") {
-                Toggle("Bubbles while Claude Code works", isOn: $settings.bubblesWhileWorking)
+                Toggle(settings.widgetTheme.isScene ? "Livelier while Claude Code works" : "Bubbles while Claude Code works", isOn: $settings.bubblesWhileWorking)
             }
         }
         .formStyle(.grouped)
     }
+
+    private var place: String { settings.displayMode == .notch ? "notch" : "widget" }
 
     @ViewBuilder private var notch: some View {
         Picker("Shape", selection: $settings.notchLook) {
@@ -98,11 +116,13 @@ struct WidgetTab: View {
     @ViewBuilder private var skyChoices: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Sky follows the time of day", isOn: $settings.skyFollowsTime)
-            Caption("Dawn, day, sunset or night behind the water, and over the main window, with the sun or moon")
+            Caption(settings.widgetTheme.isScene ? "Dawn, day, sunset or night over the main window; behind the cards only with the Water theme"
+                : "Dawn, day, sunset or night behind the water, and over the main window, with the sun or moon")
         }
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Gentle motion when idle", isOn: $settings.idleMotion)
-            Caption("Slow waves, a twinkle and a glint; working is livelier. Reduce Motion stills it")
+            Caption(settings.widgetTheme.isScene ? "The scene drifts slowly; working is livelier. Reduce Motion stills it"
+                : "Slow waves, a twinkle and a glint; working is livelier. Reduce Motion stills it")
         }
     }
 
@@ -115,23 +135,25 @@ struct WidgetTab: View {
 
     /// The water cards' two choices, on the bar, the strip and the notch alike.
     @ViewBuilder private var limitChoices: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Picker("Big number", selection: $settings.bigNumber) {
-                ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+        if settings.cardLayout == .classic {
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Big number", selection: $settings.bigNumber) {
+                    ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Caption("The other limit sits small beside it. Or right-click the \(place)")
             }
-            Caption("The other limit sits small beside it. Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
-        }
-        VStack(alignment: .leading, spacing: 4) {
-            Picker("Water shows", selection: $settings.waterShows) {
-                ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+            VStack(alignment: .leading, spacing: 4) {
+                Picker(settings.widgetTheme.levelTitle, selection: $settings.waterShows) {
+                    ForEach(WidgetLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Caption("Or right-click the \(place)")
             }
-            Caption("Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
         }
         VStack(alignment: .leading, spacing: 4) {
             Picker("Pace mark", selection: $settings.paceMark) {
                 ForEach(PaceMark.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            Caption("Where the water would stand now at an even pace. Or right-click the \(settings.displayMode == .notch ? "notch" : "widget")")
+            Caption("Where the \(settings.widgetTheme.isScene ? "level" : "water") would stand now at an even pace. Or right-click the \(place)")
         }
     }
 

@@ -163,7 +163,7 @@ private struct PlanDetailsHost: View {
                 details: PlanDetails.make(reading: adjusted, history: model.history, now: model.now, formatting: model.formatting,
                                           thresholds: model.settings.thresholds, isOld: model.isOld(org)),
                 formatting: model.formatting, now: model.now, isOld: model.isOld(org), working: model.inUse(for: org),
-                choices: model.waterChoices, openUsage: openUsage)
+                choices: model.waterChoices, extras: model.weekFirstExtras(for: org), openUsage: openUsage)
         }
     }
 }
