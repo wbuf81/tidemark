@@ -372,4 +372,16 @@ import Testing
         _ = await s.refresh(SourceSwitches(), now: now)
         #expect(s.storedSessions.map(\.id) == ["sess-tide-0001"])
     }
+
+    @Test func gitInstalledLaterFillsInTheOldSessions() async {
+        let runner = FakeRunner()
+        runner.tools = false
+        let (s, projects, _) = setup(runner: runner)
+        write(projects, "sess-tide-0001", [line("2026-10-12T13:00:00Z")], modified: old)
+        _ = await s.refresh(SourceSwitches(), now: now)
+        #expect(s.storedSessions.first?.isGit == false)
+        runner.tools = true
+        _ = await s.refresh(SourceSwitches(), now: now)
+        #expect(s.storedSessions.first?.isGit == true)
+    }
 }

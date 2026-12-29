@@ -27,7 +27,12 @@ extension CalendarStore {
         // and the Cowork log, which is small and has no modification times to go by.
         let previous = switches
         let since = lastRefresh().map { $0.addingTimeInterval(-86_400) }
-        let newDetail = (sources.firstMessages && !previous.firstMessages) || (sources.git && !previous.git)
+        let git = sources.git ? GitReader(runner: runner, home: home) : nil
+        let useGit = git?.isAvailable ?? false
+        // What this refresh really ran with is what gets saved: git installed later is then a source that came on.
+        var ran = sources
+        ran.git = useGit
+        let newDetail = (sources.firstMessages && !previous.firstMessages) || (useGit && !previous.git)
         let claudeSince = previous.claudeCode && !newDetail ? since : nil
         let desktopSince = previous.desktopCowork && !newDetail ? since : nil
         var problems: [CalendarProblem] = []
@@ -40,10 +45,9 @@ extension CalendarStore {
             var isFolder: ObjCBool = false
             if FileManager.default.fileExists(atPath: projects.path, isDirectory: &isFolder), isFolder.boolValue {
                 let own = AppIdentity.supportURL(home: home).appendingPathComponent("report", isDirectory: true)
-                for file in TranscriptReader.files(projectsDir: projects, since: claudeSince) {
-                    read += 1
-                    if let raw = TranscriptReader.read(file, keepFirstMessage: sources.firstMessages, ignoringRunsUnder: own) { raws.append(raw) }
-                }
+                let files = TranscriptReader.files(projectsDir: projects, since: claudeSince)
+                read += files.count
+                raws += transcripts.sessions(files, keepFirstMessage: sources.firstMessages, ignoringRunsUnder: own)
             } else {
                 problems.append(Self.noClaudeCode)
             }
@@ -65,8 +69,6 @@ extension CalendarStore {
         raws += CoworkMerge.merge(desktop: desktop, log: logged)
 
         // Git
-        let git = sources.git ? GitReader(runner: runner, home: home) : nil
-        let useGit = git?.isAvailable ?? false
         if sources.git, !useGit { problems.append(Self.noGit) }
         let locator = GitRepoLocator(runner: runner, home: home)
 
@@ -112,7 +114,7 @@ extension CalendarStore {
         let changed = all.filter { before[$0.id] != $0 }
         // One turn for the save: sessions first, then (only when they all saved) the refresh's time and switches.
         // If Delete all ran meanwhile, nothing of this refresh is kept.
-        let saved = commitRefresh(changed, base: before, generation: generation, now: now, sources: sources)
+        let saved = commitRefresh(changed, base: before, generation: generation, now: now, sources: ran)
         if saved.dropped { return RefreshSummary(sessionsRead: read, sessionsChanged: 0, problems: []) }
         setRefreshProblems(problems)
         return RefreshSummary(sessionsRead: read, sessionsChanged: changed.count, problems: problems)

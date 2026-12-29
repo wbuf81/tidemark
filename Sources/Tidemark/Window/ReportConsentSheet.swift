@@ -12,10 +12,10 @@ struct ReportConsentSheet: View {
             Text("Write the report with Claude Code?")
                 .font(Theme.font(16, .bold)).foregroundStyle(Palette.bright)
                 .accessibilityAddTraits(.isHeader)
-            Text("Tidemark runs Claude Code on this Mac with last week’s summary: titles, hours, projects and commit messages. First messages go in only if you turned them on.")
+            Text("Tidemark runs Claude Code on this Mac with that week’s summary: titles, hours, projects and commit messages. First messages never go in.")
                 .font(Theme.font(13)).foregroundStyle(Palette.fg).lineSpacing(2)
             VStack(alignment: .leading, spacing: 4) {
-                bullet("Claude Code can read that one summary file. It can’t edit files, run commands or go online.")
+                bullet("Claude Code gets that summary and nothing else. It can’t edit files, run commands or go online.")
                 bullet("It uses a little of your Claude plan, about one short message.")
             }
             Text("Needs Claude Code installed and signed in. Asked once; change it in Settings → Week.")

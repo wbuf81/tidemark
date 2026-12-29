@@ -80,19 +80,20 @@ public enum UsageParser {
         }
         for limit in root["limits"] as? [[String: Any]] ?? [] {
             let percent = number(limit["percent"])
-            let reset = try resetTime(limit["resets_at"])
+            // Only the kinds read here: a new kind with another shape of time mustn't stop the rest.
+            func reset() throws -> Date? { try resetTime(limit["resets_at"]) }
             switch limit["kind"] as? String {
             case "session":
                 session = percent ?? 0
-                sessionResetsAt = reset
+                sessionResetsAt = try reset()
             case "weekly_all":
                 week = percent
-                weekResetsAt = reset
+                weekResetsAt = try reset()
             case "weekly_scoped":
-                let model = (limit["scope"] as? [String: Any])?["model"] as? [String: Any]
-                if let name = model?["display_name"] as? String, let percent {
+                // Two limits with one name: the fuller is the one that stops you.
+                if let name = scopeName(limit["scope"]), let percent, clamp(percent) >= scoped[name] ?? 0 {
                     scoped[name] = clamp(percent)
-                    if let reset { scopedResetsAt[name] = reset }
+                    scopedResetsAt[name] = try reset()
                 }
             default:
                 break
@@ -102,6 +103,14 @@ public enum UsageParser {
         return Reading(time: time, org: org, session: clamp(session), sessionResetsAt: sessionResetsAt,
                        week: clamp(week), weekResetsAt: weekResetsAt, scoped: scoped,
                        scopedResetsAt: scopedResetsAt)
+    }
+
+    /// What a scoped limit covers: the model's name, else its id, else the surface ("cowork").
+    private static func scopeName(_ value: Any?) -> String? {
+        guard let scope = value as? [String: Any] else { return nil }
+        let model = scope["model"] as? [String: Any]
+        let names = [model?["display_name"], model?["id"], scope["model"], (scope["surface"] as? [String: Any])?["display_name"], scope["surface"]]
+        return names.lazy.compactMap { $0 as? String }.first { !$0.isEmpty }
     }
 
     /// claude.ai sends microseconds ("2026-10-06T15:20:00.408772+00:00"), which
@@ -123,8 +132,8 @@ public enum UsageParser {
     /// nil when claude.ai sends null (no window open); an error when it sends a time we
     /// can't read, so a format change shows as stale rather than as "hasn't started".
     private static func resetTime(_ value: Any?) throws -> Date? {
-        guard let text = value as? String else { return nil }
-        guard let date = parseDate(text) else { throw UsageParserError.unreadableResetTime }
+        guard let value, !(value is NSNull) else { return nil }
+        guard let text = value as? String, let date = parseDate(text) else { throw UsageParserError.unreadableResetTime }
         return date
     }
     private static func clamp(_ value: Double) -> Double { min(max(value, 0), 100) }

@@ -139,8 +139,9 @@ extension PlanVerdict {
             ShortVerdict(head: head, tail: tail, tone: tone)
         }
         func verdict(_ head: String, _ tone: ShortVerdict.Tone) -> ShortVerdict { verdict(head, "", tone) }
-        guard let reset = r.weekResetsAt else { return verdict("Not started", .quiet) }
+        // An old reading whose week has reset since has no reset time either, but nobody knows whether the new one started.
         if stale { return verdict("As of \(time(readAt ?? r.time))", .quiet) }
+        guard let reset = r.weekResetsAt else { return verdict("Not started", .quiet) }
         switch state {
         case .out:
             let (kind, back) = outUntil(r, thresholds: t)

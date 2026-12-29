@@ -128,7 +128,7 @@ private struct TideCard: View {
                 let series = model.derived("tide-series|\(org.id)|\(showsLast)") { TideSeries.make(chart: chart, formatting: f) }
                 chartBlock(series, kind: .week, last: showsLast, old: old, now: now)
             } else {
-                note("Not started. It starts when you next use it.")
+                note(old ? Self.resetSince(raw, now: now, formatting: f) : "Not started. It starts when you next use it.")
             }
         } else {
             let id = LimitID(org: org.id, kind: kind)
@@ -140,9 +140,14 @@ private struct TideCard: View {
                 Rectangle().fill(palette.line).frame(height: 1).padding(.vertical, 12)
                 LimitDetailView(detail: detail, old: old, now: now, formatting: f, thresholds: t)
             } else {
-                note(kind == .session ? "Not started. It opens when you next use it." : "Not started. It starts when you next use it.")
+                note(old ? Self.resetSince(raw, now: now, formatting: f) : kind == .session ? "Not started. It opens when you next use it." : "Not started. It starts when you next use it.")
             }
         }
+    }
+
+    /// An old reading with no window left: whether a new one has started isn't known.
+    private static func resetSince(_ raw: Reading, now: Date, formatting: Formatting) -> String {
+        "\(UsageCopy.asOfLine(raw.time, now: now, formatting: formatting)). Not read since."
     }
 
     private func chartBlock(_ series: TideSeries, kind: LimitKind, last: Bool, old: Bool, now: Date) -> some View {

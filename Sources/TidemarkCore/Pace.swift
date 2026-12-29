@@ -53,7 +53,7 @@ public enum Pace {
     /// Where any limit is heading: `used` % of it now, resetting at `reset` at the end of a
     /// window `window` long. The pace is measured from the newest point in `past` (this
     /// window's earlier readings) that is at least `lookback` old; without one, it's the
-    /// average since the window started. nil when the window has already reset.
+    /// average since the window started, as it is when usage has dropped since (claude.ai gave some back). nil when the window has already reset.
     static func forecast(used: Double, resetsAt reset: Date, window: TimeInterval, lookback: TimeInterval,
                                 past: [LimitPoint], now: Date,
                                 calendar: Calendar = .autoupdatingCurrent) -> WeekForecast? {
@@ -64,7 +64,7 @@ public enum Pace {
 
         var pace = used / hoursElapsed
         let cutoff = now.addingTimeInterval(-lookback)
-        if let old = past.filter({ $0.time <= cutoff }).max(by: { $0.time < $1.time }) {
+        if let old = past.filter({ $0.time <= cutoff }).max(by: { $0.time < $1.time }), old.value <= used {
             pace = max((used - old.value) / (now.timeIntervalSince(old.time) / 3600), 0)
         }
 

@@ -30,6 +30,19 @@ import Testing
         #expect(f.readOnlyReason == nil)
     }
 
+    @Test func theFirstBackupOfEachOfTheLastSevenDaysStays() throws {
+        let (f, folder) = files()
+        let dir = folder.appendingPathComponent("backups")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for day in 1...9 {
+            for time in ["090000", "170000"] { try Data().write(to: dir.appendingPathComponent("sessions-2026-10.2020010\(day)-\(time)-000.json")) }
+        }
+        for n in 1...12 { try f.saveMonth("2026-10", [session("sess-tide-\(n)", start: local(2026, 10, 6, 9))]) }
+        let old = backups(folder, "sessions-2026-10.2020").sorted()
+        #expect(old == (3...9).map { "sessions-2026-10.2020010\($0)-090000-000.json" })
+        #expect(backups(folder, "sessions-2026-10.").count == 17)
+    }
+
     @Test func writeIsAtomicAndBacksUp() throws {
         let (f, folder) = files()
         for n in 1...11 { try f.saveMonth("2026-10", [session("sess-tide-\(n)", start: local(2026, 10, 6, 9))]) }

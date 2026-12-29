@@ -101,4 +101,67 @@ import Testing
         #expect(TranscriptReader.files(projectsDir: projects, since: utc("2026-10-01T00:00:00Z")).map(\.lastPathComponent) == ["old.jsonl", "new.jsonl"])
         #expect(TranscriptReader.files(projectsDir: projects.appendingPathComponent("missing"), since: nil).isEmpty)
     }
+
+    // MARK: Reading on
+
+    private func line(_ time: String, cwd: String = "/Users/you/a", more: String = "") -> String {
+        #"{"type":"user","cwd":"\#(cwd)","timestamp":"\#(time)"\#(more),"message":{"role":"user","content":"hello"}}"#
+    }
+
+    private func append(_ text: String, to file: URL) throws {
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(text.utf8))
+        try handle.close()
+    }
+
+    @Test func onlyWhatWasAddedIsReadAgain() throws {
+        let file = tempDir().appendingPathComponent("sess-tide-0003.jsonl")
+        let first = line("2026-10-12T13:00:00Z") + "\n"
+        try first.write(to: file, atomically: true, encoding: .utf8)
+        let cache = TranscriptCache()
+        func read() -> RawSession? { cache.sessions([file], keepFirstMessage: false, ignoringRunsUnder: nil).first }
+        #expect(read()?.times.count == 1)
+        #expect(read()?.times.count == 1)
+        #expect(cache.bytesRead == UInt64(first.utf8.count))
+        // Half a line is left for next time, then read once whole.
+        let second = line("2026-10-12T13:05:00Z") + "\n"
+        try append(String(second.prefix(40)), to: file)
+        #expect(read()?.times.count == 1)
+        try append(String(second.dropFirst(40)), to: file)
+        #expect(read()?.times == [utc("2026-10-12T13:00:00Z"), utc("2026-10-12T13:05:00Z")])
+        #expect(cache.bytesRead == UInt64((first + second).utf8.count))
+        #expect(read() == TranscriptReader.read(file, keepFirstMessage: false))
+    }
+
+    @Test func aRewrittenTranscriptIsReadFromTheStart() throws {
+        let file = tempDir().appendingPathComponent("sess-tide-0004.jsonl")
+        try (line("2026-10-12T13:00:00Z") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let cache = TranscriptCache()
+        _ = cache.sessions([file], keepFirstMessage: false, ignoringRunsUnder: nil)
+        try [14, 15, 16].map { line("2026-10-12T\($0):00:00Z") + "\n" }.joined().write(to: file, atomically: true, encoding: .utf8)
+        #expect(cache.sessions([file], keepFirstMessage: false, ignoringRunsUnder: nil).first?.times
+                == [utc("2026-10-12T14:00:00Z"), utc("2026-10-12T15:00:00Z"), utc("2026-10-12T16:00:00Z")])
+    }
+
+    @Test func turningFirstMessagesOnReadsThemAndOffForgetsThem() throws {
+        let file = tempDir().appendingPathComponent("sess-tide-0005.jsonl")
+        try line("2026-10-12T13:00:00Z", more: #","origin":{"kind":"human"}"#).write(to: file, atomically: true, encoding: .utf8)
+        let cache = TranscriptCache()
+        let seen = [false, true, false].map { cache.sessions([file], keepFirstMessage: $0, ignoringRunsUnder: nil).first?.firstMessage }
+        #expect(seen == [nil, "hello", nil])
+    }
+
+    @Test func aSessionCountsForTheFolderMostOfItWasIn() throws {
+        let file = tempDir().appendingPathComponent("sess-tide-0006.jsonl")
+        try [line("2026-10-12T13:00:00Z"), line("2026-10-12T13:01:00Z", cwd: "/Users/you/b"), line("2026-10-12T13:02:00Z", cwd: "/Users/you/b")]
+            .joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+        #expect(TranscriptReader.read(file, keepFirstMessage: false)?.cwd == "/Users/you/b")
+    }
+
+    @Test func aPromptFromTheSDKIsAFirstMessage() throws {
+        let file = tempDir().appendingPathComponent("sess-tide-0007.jsonl")
+        try line("2026-10-12T13:00:00Z", more: #","promptSource":"sdk""#).write(to: file, atomically: true, encoding: .utf8)
+        #expect(TranscriptReader.read(file, keepFirstMessage: true)?.firstMessage == "hello")
+    }
 }

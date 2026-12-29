@@ -42,6 +42,8 @@ import Testing
         #expect(retry.failures == 0)
         #expect(retry.next(after: .failed(.refused)) == 180)
         #expect(retry.next(after: .failed(.http(503))) == 60)
+        var busy = NetworkRetry()
+        #expect((0..<5).map { _ in busy.next(after: .failed(.http(429))) } == [180, 180, 180, 300, 600])
     }
 
     // "No connection · trying again every minute" is true: offline never waits longer than 60 seconds,

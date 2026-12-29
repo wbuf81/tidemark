@@ -40,7 +40,7 @@ public struct NetworkRetry: Equatable, Sendable {
     public static let offlineLongestWait: TimeInterval = 60
 
     /// The wait before the next read. A success starts over at the 3-minute rhythm; a failure steps
-    /// up the retry waits (offline stops at a minute), but never below 3 minutes after a bot check or a refusal, so a site that
+    /// up the retry waits (offline stops at a minute), but never below 3 minutes after a bot check, a refusal or "too many requests", so a site that
     /// has just said no isn't asked again quickly.
     public mutating func next(after result: Result) -> TimeInterval {
         switch result {
@@ -51,7 +51,7 @@ public struct NetworkRetry: Equatable, Sendable {
             let wait = failed()
             switch problem {
             case .offline: return min(wait, Self.offlineLongestWait)
-            case .blocked, .refused: return max(wait, Self.pollInterval)
+            case .blocked, .refused, .http(429): return max(wait, Self.pollInterval)
             default: return wait
             }
         }

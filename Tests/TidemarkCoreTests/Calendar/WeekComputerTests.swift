@@ -292,6 +292,10 @@ import Testing
         #expect(lastWeek.isPartial)   // week start 12 Oct is more than 7 days before now
         let defaults = try store([session("sess-b", light, [block(local(2026, 10, 12, 11, 0), 20)])])
         #expect(!defaults.week(containing: local(2026, 10, 13), weekStart: .monday, now: now).isPartial)
+        // A session that ended before that week was still there to be read, so nothing of the week is missing.
+        let kept = try store([session("sess-a", light, [block(local(2026, 10, 6, 9), 20)]),
+                              session("sess-b", light, [block(local(2026, 10, 12, 11, 0), 20)])], home: home)
+        #expect(!kept.week(containing: local(2026, 10, 13), weekStart: .monday, now: now).isPartial)
     }
 
     @Test func commitsAndNoCommitFlags() throws {

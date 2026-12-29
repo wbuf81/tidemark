@@ -10,6 +10,7 @@ public final class CalendarStore: CalendarStoring, @unchecked Sendable {
     let home: URL
     let environment: [String: String]
     let runner: ProcessRunning
+    let transcripts = TranscriptCache()
 
     /// Guards the cached state below; held only briefly, never across disk or process work.
     private let lock = NSLock()
@@ -418,6 +419,7 @@ public final class CalendarStore: CalendarStoring, @unchecked Sendable {
         try serialized {
             // A refresh that started before this drops what it read; it never recreates a file.
             locked { generation += 1 }
+            transcripts.clear()
             let fm = FileManager.default
             if fm.fileExists(atPath: folder.path) {
                 for name in try fm.contentsOfDirectory(atPath: folder.path) where name != Self.importSourceName {

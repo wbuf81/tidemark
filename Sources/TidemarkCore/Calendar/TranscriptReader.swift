@@ -110,50 +110,117 @@ enum TranscriptReader {
     /// One transcript as a raw session; nil when it has no timed records, or when it is one of Tidemark's
     /// own report runs (its working folder is inside `ownFolder`).
     static func read(_ file: URL, keepFirstMessage: Bool, ignoringRunsUnder ownFolder: URL? = nil) -> RawSession? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
-        var raw = RawSession(id: file.deletingPathExtension().lastPathComponent, origin: .claudeCode)
-        var customTitle: String?
-        var aiTitle: String?
-        for line in data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true) {
-            guard let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
-                  let type = object["type"] as? String else { continue }
-            switch type {
+        var progress = Progress(id: file.deletingPathExtension().lastPathComponent, keepFirstMessage: keepFirstMessage)
+        guard progress.readOn(file) else { return nil }
+        return progress.session(ignoringRunsUnder: ownFolder)
+    }
+
+    /// How far a transcript has been read and what was found so far. Claude Code only ever appends to a transcript, so the
+    /// next read goes on from there instead of parsing hundreds of megabytes again.
+    struct Progress {
+        private(set) var offset: UInt64 = 0
+        private let keepFirstMessage: Bool
+        private var raw: RawSession
+        private var customTitle: String?
+        private var aiTitle: String?
+        private var firstCwd: String?
+        /// Records per working folder, in the order the folders first appear.
+        private var cwds: [(path: String, records: Int)] = []
+        /// The last bytes read: when they aren't there any more, the file was rewritten.
+        private var tail = Data()
+        private static let chunk = 4 << 20
+        private static let tailLength = 256
+
+        init(id: String, keepFirstMessage: Bool) {
+            raw = RawSession(id: id, origin: .claudeCode)
+            self.keepFirstMessage = keepFirstMessage
+        }
+
+        /// Reads what `file` has beyond `offset`. False when it can't be read, or isn't the file read before plus more.
+        mutating func readOn(_ file: URL) -> Bool {
+            guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+            defer { try? handle.close() }
+            if !tail.isEmpty {
+                guard (try? handle.seek(toOffset: offset - UInt64(tail.count))) != nil,
+                      (try? handle.read(upToCount: tail.count)) == tail else { return false }
+            }
+            var rest = Data()
+            while true {
+                let more: Bool? = autoreleasepool {
+                    guard let data = try? handle.read(upToCount: Self.chunk) else { return nil }
+                    guard !data.isEmpty else { return false }
+                    rest.append(data)
+                    guard let end = rest.lastIndex(of: UInt8(ascii: "\n")) else { return true }
+                    for line in rest[...end].split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true) {
+                        autoreleasepool { _ = take(Data(line)) }
+                    }
+                    advance(over: rest[...end])
+                    rest = Data(rest[rest.index(after: end)...])
+                    return true
+                }
+                guard let more else { break }
+                if !more { break }
+            }
+            // A last line with no newline yet: whole, or still being written (then the next read starts at it again).
+            if !rest.isEmpty, take(rest) { advance(over: rest) }
+            return true
+        }
+
+        private mutating func advance(over data: Data) {
+            offset += UInt64(data.count)
+            tail = Data((tail + data.suffix(Self.tailLength)).suffix(Self.tailLength))
+        }
+
+        /// False when the line isn't JSON.
+        private mutating func take(_ line: Data) -> Bool {
+            guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return false }
+            switch object["type"] as? String {
             case "custom-title":
                 if let t = object["customTitle"] as? String, !t.isEmpty { customTitle = t }
             case "ai-title":
                 if let t = object["aiTitle"] as? String, !t.isEmpty { aiTitle = t }
             case "user", "assistant":
                 guard (object["isSidechain"] as? Bool) != true,
-                      let stamp = object["timestamp"] as? String, let time = CalendarDates.parse(stamp) else { continue }
+                      let stamp = object["timestamp"] as? String, let time = CalendarDates.parse(stamp) else { return true }
                 raw.times.append(time)
-                if raw.cwd == nil, let cwd = object["cwd"] as? String, !cwd.isEmpty { raw.cwd = cwd }
-                if type == "user" { readUser(object, into: &raw) }
+                if let cwd = object["cwd"] as? String, !cwd.isEmpty {
+                    if firstCwd == nil { firstCwd = cwd }
+                    if let i = cwds.firstIndex(where: { $0.path == cwd }) { cwds[i].records += 1 } else { cwds.append((cwd, 1)) }
+                }
+                if object["type"] as? String == "user" { TranscriptReader.readUser(object, into: &raw) }
+                if !keepFirstMessage { raw.firstMessage = nil; raw.command = nil }
             default:
-                continue
+                break
             }
+            return true
         }
-        guard !raw.times.isEmpty else { return nil }
-        if let ownFolder, let cwd = raw.cwd, isInside(cwd, ownFolder.path) { return nil }
-        raw.times.sort()
-        raw.title = customTitle ?? aiTitle
-        if !keepFirstMessage {
-            raw.firstMessage = nil
-            raw.command = nil
+
+        /// The session as read so far. It counts for the folder most of it happened in (the first of equals), so one that
+        /// started in one repo and moved to another belongs where the work was.
+        func session(ignoringRunsUnder ownFolder: URL?) -> RawSession? {
+            guard !raw.times.isEmpty else { return nil }
+            if let ownFolder, let firstCwd, TranscriptReader.isInside(firstCwd, ownFolder.path) { return nil }
+            var s = raw
+            s.times.sort()
+            s.title = customTitle ?? aiTitle
+            if let most = cwds.map(\.records).max() { s.cwd = cwds.first { $0.records == most }?.path }
+            return s
         }
-        return raw
     }
 
-    private static func isInside(_ path: String, _ folder: String) -> Bool {
+    fileprivate static func isInside(_ path: String, _ folder: String) -> Bool {
         let p = URL(fileURLWithPath: path).standardizedFileURL.path
         let f = URL(fileURLWithPath: folder).standardizedFileURL.path
         return p == f || p.hasPrefix(f + "/")
     }
 
-    private static func readUser(_ object: [String: Any], into raw: inout RawSession) {
+    fileprivate static func readUser(_ object: [String: Any], into raw: inout RawSession) {
         let message = object["message"] as? [String: Any]
         let content = message?["content"]
         let origin = object["origin"] as? [String: Any]
-        let human = (origin?["kind"] as? String) == "human" && (object["isMeta"] as? Bool) != true
+        // A prompt from a launcher or the SDK has no origin, only where it came from.
+        let sent = (origin?["kind"] as? String) == "human" || (origin == nil && object["promptSource"] as? String == "sdk")
+        let human = sent && (object["isMeta"] as? Bool) != true
         if human {
             let text = textOf(content)
             if text.contains("<command-name>") {
@@ -165,7 +232,7 @@ enum TranscriptReader {
                 let cleaned = CalendarText.clean(text)
                 if !cleaned.isEmpty { raw.firstMessage = cleaned }
             }
-        } else if (origin?["kind"] as? String) != "human", let parts = content as? [[String: Any]] {
+        } else if !sent, let parts = content as? [[String: Any]] {
             for part in parts where (part["type"] as? String) == "tool_result" {
                 let text = textOf(part["content"])
                 let range = NSRange(text.startIndex..., in: text)
@@ -188,5 +255,62 @@ enum TranscriptReader {
         guard let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let r = Range(m.range(at: 1), in: text) else { return nil }
         return String(text[r])
+    }
+}
+
+/// Remembers how far each recent transcript was read. A refresh runs about once a minute while Claude Code works, and the few
+/// transcripts of the last day can be hundreds of megabytes: only what was added is read.
+/// Refreshes run one at a time; the lock is for Delete all, which can come from anywhere.
+final class TranscriptCache: @unchecked Sendable {
+    private struct Entry {
+        var progress: TranscriptReader.Progress
+        var size: Int
+        var modified: Date
+    }
+
+    private let lock = NSLock()
+    private var entries: [String: Entry] = [:]
+    private var keepFirstMessage = false
+    /// Bytes read from disk so far (tests).
+    private(set) var bytesRead: UInt64 = 0
+
+    /// The sessions of `files`; whatever isn't among them is forgotten.
+    func sessions(_ files: [URL], keepFirstMessage: Bool, ignoringRunsUnder ownFolder: URL?) -> [RawSession] {
+        lock.lock()
+        defer { lock.unlock() }
+        if keepFirstMessage != self.keepFirstMessage { entries = [:]; self.keepFirstMessage = keepFirstMessage }
+        var kept: [String: Entry] = [:]
+        var found: [RawSession] = []
+        for file in files {
+            guard let entry = read(file) else { continue }
+            kept[file.path] = entry
+            if let s = entry.progress.session(ignoringRunsUnder: ownFolder) { found.append(s) }
+        }
+        entries = kept
+        return found
+    }
+
+    func clear() {
+        lock.lock()
+        entries = [:]
+        lock.unlock()
+    }
+
+    private func read(_ file: URL) -> Entry? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
+        // Taken before reading: what is added meanwhile makes the next look differ.
+        let size = (attributes?[.size] as? NSNumber)?.intValue ?? -1, modified = attributes?[.modificationDate] as? Date ?? .distantPast
+        if var known = entries[file.path] {
+            if known.size == size, known.modified == modified { return known }
+            let before = known.progress.offset
+            if UInt64(max(size, 0)) >= before, known.progress.readOn(file) {
+                bytesRead += known.progress.offset - before
+                return Entry(progress: known.progress, size: size, modified: modified)
+            }
+        }
+        var fresh = TranscriptReader.Progress(id: file.deletingPathExtension().lastPathComponent, keepFirstMessage: keepFirstMessage)
+        guard fresh.readOn(file) else { return nil }
+        bytesRead += fresh.offset
+        return Entry(progress: fresh, size: size, modified: modified)
     }
 }

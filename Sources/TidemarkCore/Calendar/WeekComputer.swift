@@ -176,6 +176,9 @@ struct WeekComputer {
         }
 
         let cutoff = calendar.date(byAdding: .day, value: -retentionDays, to: now) ?? now
+        // A transcript that ended before this week was still there to be read, so this week's were too: nothing is missing,
+        // however long ago it is now.
+        let covered = entries.contains { $0.session.origin == .claudeCode && $0.session.lastActivity < start }
         let saved = reports.first { $0.weekStart == dayString(start, calendar: calendar) }
         let report = saved.map(safeText)
         var model = WeekModel(
@@ -183,7 +186,7 @@ struct WeekComputer {
             sessions: sessionCount(all), claudeCodeSessions: sessionCount(code), coworkSessions: sessionCount(cowork),
             commits: weekCommits.count, repos: Set(weekCommits.map(\.repo)).count, perDay: perDay, commitsPerDay: commitsPerDay,
             projects: core.projects, tags: core.tags, items: items, report: report, running: running,
-            isPartial: start < cutoff, problems: problems)
+            isPartial: start < cutoff && !covered, problems: problems)
         model.dayNotes = (0..<7).map { dayNote($0, days: days, items: items, report: report) }
         model.plainReport = PlainReport.lines(model, calendar: calendar)
         // Saved lines that name a secret project are replaced by the plain line in their place.

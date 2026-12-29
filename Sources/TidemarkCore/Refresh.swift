@@ -15,6 +15,16 @@ public enum RefreshProblem: Equatable, Sendable {
     /// `details` says what was unexpected (empty until the parser reports it).
     case changedShape(details: String)
 
+    /// The failure is itself an answer from a signed-in claude.ai. Being offline, a bot check or a server error says nothing
+    /// about the session, so those mustn't mark a signed-out one as signed in.
+    public var provesSignedIn: Bool {
+        switch self {
+        case .noWeeklyLimit, .refused: return true
+        case .changedShape(let details): return details.hasPrefix("HTTP 200: {")
+        case .offline, .blocked, .http: return false
+        }
+    }
+
     public init(_ error: Error) {
         switch error {
         case WebSessionError.blocked: self = .blocked

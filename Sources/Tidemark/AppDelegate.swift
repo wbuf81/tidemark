@@ -495,9 +495,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func signOut() {
+        // A round still running would finish after the sign-out and show its readings.
+        poller.stop()
         Task {
             await session.signOut()
             model.signedOut()
+            poller.start(immediately: false)
         }
     }
 

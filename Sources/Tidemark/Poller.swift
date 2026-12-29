@@ -127,20 +127,27 @@ final class Poller {
         }
         do {
             if model.orgsToRead.isEmpty || (orgsFetchedAt.map { Date().timeIntervalSince($0) > 86_400 } ?? true) {
-                let data = try await session.getJSON("/api/organizations")
-                guard mayWrite() else { return }
-                let all: [Org]
                 do {
-                    all = try UsageParser.orgs(from: data)
+                    let data = try await session.getJSON("/api/organizations")
+                    guard mayWrite() else { return }
+                    let all: [Org]
+                    do {
+                        all = try UsageParser.orgs(from: data)
+                    } catch {
+                        // The org list has the odd shape: say what came back (masked), not nothing.
+                        throw OrgListUnreadable(problem: UsageParser.problem(for: error, answer: data))
+                    }
+                    model.setAvailableOrgs(all, claudeCodeOrg: account.currentOrg())
+                    model.sessionWorked()
+                    orgsFetchedAt = Date()
+                } catch WebSessionError.signedOut {
+                    throw WebSessionError.signedOut
                 } catch {
-                    // The org list has the odd shape: say what came back (masked), not nothing.
-                    let problem = UsageParser.problem(for: error, answer: data)
-                    nextDelay = retry.next(after: .failed(problem))
-                    model.refreshFailed(problem)
-                    return
+                    guard mayWrite() else { return }
+                    // The daily re-read of the list failed: the plans already known can still be read.
+                    // The list is asked for again next round.
+                    if model.orgsToRead.isEmpty { throw error }
                 }
-                model.setAvailableOrgs(all, claudeCodeOrg: account.currentOrg())
-                orgsFetchedAt = Date()
             }
             let now = Date()
             let round = try await UsageGate.run(model.orgsToRead, at: now, planLimits: model.settings.planLimits,
@@ -181,11 +188,13 @@ final class Poller {
             }
         } catch {
             guard mayWrite() else { return }
-            let problem = RefreshProblem(error)
+            let problem = (error as? OrgListUnreadable)?.problem ?? RefreshProblem(error)
             nextDelay = retry.next(after: .failed(problem))
             model.refreshFailed(problem)
         }
     }
+
+    private struct OrgListUnreadable: Error { let problem: RefreshProblem }
 
     /// After a sign-in the account may be different: re-read the org list, then poll.
     func restartAfterSignIn() {

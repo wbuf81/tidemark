@@ -166,4 +166,45 @@ let orgsJSON = """
             #expect(details.hasPrefix("HTTP 200: "))
         }
     }
+
+    private func reading(_ limits: String) throws -> Reading {
+        let week = #"{"kind": "weekly_all", "percent": 40, "resets_at": "2026-10-09T08:00:00+00:00"}"#
+        return try UsageParser.reading(from: Data("{\"limits\": [\(week), \(limits)]}".utf8), org: "personal", at: designNow)
+    }
+
+    // New models and limits come without a new Tidemark: named by whatever claude.ai says about them.
+    @Test func aScopedLimitWithoutADisplayNameIsStillShown() throws {
+        let r = try reading(#"""
+        {"kind": "weekly_scoped", "percent": 10, "resets_at": null, "scope": {"model": {"id": "claude-next", "display_name": null}}},
+        {"kind": "weekly_scoped", "percent": 20, "resets_at": null, "scope": {"model": null, "surface": "cowork"}},
+        {"kind": "weekly_scoped", "percent": 30, "resets_at": null, "scope": null}
+        """#)
+        #expect(r.scoped == ["claude-next": 10, "cowork": 20])
+    }
+
+    @Test func twoLimitsWithOneNameKeepTheFuller() throws {
+        let r = try reading(#"""
+        {"kind": "weekly_scoped", "percent": 80, "resets_at": "2026-10-09T08:00:00+00:00", "scope": {"model": {"display_name": "Fable"}}},
+        {"kind": "weekly_scoped", "percent": 5, "resets_at": null, "scope": {"model": {"display_name": "Fable"}}}
+        """#)
+        #expect(r.scoped == ["Fable": 80])
+        #expect(r.scopedResetsAt == ["Fable": utc("2026-10-09T08:00:00Z")])
+    }
+
+    @Test func aNewKindWithAnotherShapeOfTimeStopsNothing() throws {
+        let r = try reading(#"{"kind": "monthly", "percent": 5, "resets_at": 1790000000}"#)
+        #expect(r.week == 40)
+    }
+
+    @Test func aResetThatIsNotTextIsAChangedShape() {
+        #expect(throws: UsageParserError.unreadableResetTime) { try reading(#"{"kind": "session", "percent": 5, "resets_at": 1790000000}"#) }
+    }
+
+    // A failed round must not make a signed-out session look signed in (and then "signed out" again).
+    @Test func onlyAnswersForSomeoneSignedInProveIt() {
+        let proves: [RefreshProblem] = [.noWeeklyLimit, .refused, .changedShape(details: "HTTP 200: {\"a\": #}")]
+        let not: [RefreshProblem] = [.offline, .blocked, .http(503), .changedShape(details: "No answer from the page"), .changedShape(details: "HTTP 200: <html>")]
+        #expect(proves.map(\.provesSignedIn) == [true, true, true])
+        #expect(not.map(\.provesSignedIn) == [false, false, false, false, false])
+    }
 }

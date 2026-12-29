@@ -52,8 +52,9 @@ public struct UsageHeadline: Equatable, Sendable {
                             calendar: Calendar = .autoupdatingCurrent) -> UsageHeadline? {
         guard !plans.isEmpty else { return nil }
         func time(_ date: Date) -> String { formatting.dayTime(date, now: now) }
+        // An old reading can't promise that a plan has room now.
         func covering(_ plan: Plan) -> [String] {
-            plans.filter { $0.state == .fine && $0.name != plan.name }.map(\.name)
+            plans.filter { $0.state == .fine && $0.name != plan.name && $0.reading.isFresh(now: now) }.map(\.name)
         }
 
         // Red: really out before nearly out, then the one that stays out longest.

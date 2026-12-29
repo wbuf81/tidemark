@@ -207,7 +207,7 @@ import Testing
         #expect(spy.executable == claude)
         #expect(spy.args == ["-p", "--output-format", "text", "--setting-sources", "project",
                              "--permission-mode", "default",
-                             "--disallowedTools", "Agent Task Bash BashOutput KillShell Edit MultiEdit Write Read Glob Grep LS WebFetch WebSearch NotebookEdit NotebookRead TodoWrite Skill SlashCommand ExitPlanMode Monitor EnterWorktree ExitWorktree ToolSearch TaskStop LSP",
+                             "--tools", "", "--disallowedTools", "Agent Task Bash BashOutput KillShell Edit MultiEdit Write Read Glob Grep LS WebFetch WebSearch NotebookEdit NotebookRead TodoWrite Skill SlashCommand ExitPlanMode Monitor EnterWorktree ExitWorktree ToolSearch TaskStop LSP",
                              "--strict-mcp-config", "--mcp-config", #"{"mcpServers":{}}"#])
         #expect(spy.timeout == 120)
         #expect(spy.home == home)

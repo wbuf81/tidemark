@@ -256,8 +256,7 @@ final class AppModel: ObservableObject {
         }
         history = Self.recent(history + outcome.readings, now: time)
         try? store.append(outcome.readings)
-        signedIn = true
-        session.worked()
+        if !outcome.readings.isEmpty || outcome.failures.contains(where: { $0.problem.provesSignedIn }) { sessionWorked() }
         problem = UsageCopy.problem(outcome.failures, shown: orgs.count)
         orgProblems = Dictionary(outcome.failures.map { ($0.org.id, $0.problem) }, uniquingKeysWith: { a, _ in a })
         // Only the plans shown count: a hidden plan's reading doesn't hide that the shown ones failed.
@@ -283,6 +282,12 @@ final class AppModel: ObservableObject {
     func refreshFailed(_ problem: RefreshProblem) {
         self.problem = UsageCopy.problem(problem)
         refreshProblem = problem
+    }
+
+    /// claude.ai answered as it does for someone signed in.
+    func sessionWorked() {
+        if !signedIn { signedIn = true }
+        session.worked()
     }
 
     /// claude.ai says the session is over. Worth a notification only if it worked earlier in

@@ -153,4 +153,11 @@ import Foundation
         #expect(said(local(2026, 10, 9, 4, 59), from: Self.now) == "tomorrow night")
         #expect(said(local(2026, 10, 9, 5), from: Self.now) == "Friday morning")
     }
+
+    @Test func anOldReadingPromisesNoCover() throws {
+        var old = Self.personal
+        old.reading.time = Self.now.addingTimeInterval(-6 * 3600)
+        let h = try #require(Self.headline([old, Self.harborEarly]))
+        #expect(!h.detail.contains("covers"))
+    }
 }

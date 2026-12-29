@@ -21,7 +21,7 @@ public enum CalendarFilesError: LocalizedError, Equatable, Sendable {
 ///     sessions/<yyyy-MM>.json  {"version":1,"sessions":[…]}   by the local month of a session's first block
 ///     names.json             {"version":1,"names":…}
 ///     reports.json           {"version":1,"reports":[…]}
-///     backups/<file>.<yyyyMMdd-HHmmss>-<nnn>.json   the last 10 of each file (sessions are `sessions-<yyyy-MM>`)
+///     backups/<file>.<yyyyMMdd-HHmmss>-<nnn>.json   the last 10 of each file, and one a day for 7 days (sessions are `sessions-<yyyy-MM>`)
 ///
 /// Safe to call from any thread (every call takes one lock). A file with a newer `version` makes the whole
 /// calendar read-only; a file that won't decode is never written over, and only it is blocked.
@@ -29,6 +29,8 @@ public enum CalendarFilesError: LocalizedError, Equatable, Sendable {
 public struct CalendarFiles: Sendable {
     public static let version = 1
     public static let keptBackups = 10
+    /// How many earlier days keep their first backup.
+    static let keptDays = 7
 
     public let folder: URL
     private let calendar: Calendar
@@ -256,7 +258,8 @@ public struct CalendarFiles: Sendable {
         return f
     }()
 
-    /// Copies the file about to be replaced into backups/ and keeps the newest 10 for that file.
+    /// Copies the file about to be replaced into backups/ and keeps the newest 10 for that file, and the first of each
+    /// of the 7 days before today that have one: while Claude Code works ten saves are ten minutes, too few to undo yesterday's mistake.
     private func backUp(_ file: URL, base: String) throws {
         let fm = FileManager.default
         let dir = url("backups")
@@ -269,7 +272,11 @@ public struct CalendarFiles: Sendable {
         let name = "\(prefix)\(String(format: "%03d", (used.max() ?? -1) + 1)).json"
         try fm.copyItem(at: file, to: dir.appendingPathComponent(name))
         let all = (existing + [name]).sorted()
-        for old in all.dropLast(Self.keptBackups) { try? fm.removeItem(at: dir.appendingPathComponent(old)) }
+        var days = Set<Substring>()
+        func day(_ name: String) -> Substring { name.dropFirst(base.count + 1).prefix(8) }
+        let firstOfDay = all.filter { day($0) != now.prefix(8) && days.insert(day($0)).inserted }
+        let kept = Set(all.suffix(Self.keptBackups)).union(firstOfDay.suffix(Self.keptDays))
+        for old in all where !kept.contains(old) { try? fm.removeItem(at: dir.appendingPathComponent(old)) }
     }
 
     // MARK: Formats

@@ -8,10 +8,11 @@ public struct ClaudeCodeReport: Sendable {
 
     static let disallowedTools = "Agent Task Bash BashOutput KillShell Edit MultiEdit Write Read Glob Grep LS WebFetch WebSearch NotebookEdit NotebookRead TodoWrite Skill SlashCommand ExitPlanMode Monitor EnterWorktree ExitWorktree ToolSearch TaskStop LSP"
 
-    /// The arguments are locked: no user settings, no tools, no MCP servers. `--permission-mode default` keeps a user's
+    /// The arguments are locked: no user settings, no tools (`--tools ""` covers ones newer than
+    /// the list above), no MCP servers. `--permission-mode default` keeps a user's
     /// "accept everything" setting out of the run, so anything that isn't denied above still has to ask (and `-p` can't ask).
     static let arguments = ["-p", "--output-format", "text", "--setting-sources", "project", "--permission-mode", "default",
-                            "--disallowedTools", disallowedTools,
+                            "--tools", "", "--disallowedTools", disallowedTools,
                             "--strict-mcp-config", "--mcp-config", #"{"mcpServers":{}}"#]
 
     private let runner: ProcessRunning

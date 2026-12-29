@@ -361,4 +361,13 @@ import Foundation
         #expect(UsageCopy.tideResetLabel(kind: .week, reset: Self.reset, past: true, now: Self.now, formatting: fmt) == "reset Sun 9 AM")
         #expect(UsageCopy.tideResetLabel(kind: .session, reset: local(2026, 10, 7, 14, 20), past: false, now: Self.now, formatting: fmt) == "ends 2:20 PM")
     }
+
+    @Test func anOldReadingPastItsResetIsOldNotUnstarted() {
+        let r = reading(week: 0, weekResetsAt: nil, at: Self.now.addingTimeInterval(-9 * 3600))
+        func words(stale: Bool) -> String {
+            PlanVerdict.short(reading: r, forecast: nil, state: .fine, readAt: r.time, stale: stale, now: Self.now, formatting: fmt).text
+        }
+        #expect(words(stale: true).hasPrefix("As of "))
+        #expect(words(stale: false) == "Not started")
+    }
 }

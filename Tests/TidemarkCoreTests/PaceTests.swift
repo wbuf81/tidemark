@@ -109,4 +109,11 @@ import Testing
         let f = try #require(Pace.forecast(reading(week: 70, weekResetsAt: soon), history: [], now: designNow, calendar: newYork))
         #expect(near(f.byMidnight, 30))
     }
+
+    // claude.ai can give usage back inside a week: the pace is then the week's average, not none at all for 72 hours.
+    @Test func aDropInUsageFallsBackToTheAverage() throws {
+        let old = reading(week: 80, weekResetsAt: reset, at: designNow.addingTimeInterval(-80 * 3600))
+        let f = try #require(Pace.forecast(reading(week: 55, weekResetsAt: reset), history: [old], now: designNow, calendar: newYork))
+        #expect(near(f.pacePerDay, 12.77))
+    }
 }
