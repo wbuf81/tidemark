@@ -82,8 +82,8 @@ struct WidgetView: View {
                 LimitsOffCardsView(model: model, actions: actions, k: k, stackedWidth: w, height: CGFloat(WaterLayout.stripCardHeight(compact: compact)),
                                    windowRuns: gate.runs || renderStyle != .live)
             } else if let message = model.widgetMessage {
-                ZStack { StripMessage(message: message, size: size, k: k, actions: actions).onScene(theme) }.background { messageFace }
-                    .frame(width: w * k).frame(minHeight: height)
+                StripMessage(message: message, size: size, k: k, actions: actions).onScene(theme)
+                    .frame(width: w * k).frame(minHeight: height).background { messageFace }
             } else {
                 VStack(spacing: CGFloat(WaterLayout.gap) * k) {
                     ForEach(model.orgs) { org in

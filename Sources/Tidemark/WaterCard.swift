@@ -1042,7 +1042,7 @@ struct WaterCardView: View {
     }
 
     private func nameRow(old: Bool, ink: WaterInk) -> some View {
-        HStack(spacing: (width < 60 ? 3 : 5) * k) {
+        HStack(spacing: (width < 60 && choices.layout == .weekFirst ? 3 : 5) * k) {
             StateShape(data.state, hollow: old, size: (style.face ? 8 : 9) * k)
             Text(WaterLayout.nameInitialOnly(cardWidth: Double(width)) ? String(data.name.prefix(1)) : data.name)
                 .font(theme.font(style.nameSize * k, style.nameWeight)).foregroundStyle(ink.name).lineLimit(1).truncationMode(.tail)
