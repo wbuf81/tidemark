@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0
+
+- Five animated themes beside Water: Tokyo 99, Low orbit, Nebula, Night drive and Falling blocks. Right-click the widget
+  or the notch and pick Theme, or Settings → Widget → Look. Every card is drawn in it, and it rises as the water does.
+- A week-first card, for any theme: the week used is the big number, with how far over or under pace it is, when it
+  resets or runs out, the 5 hours as a bar, and Switch or Using on the plan to be on. Right-click → Card.
+- Much lighter while Claude Code works: a long session is read on from where it was left, not whole every minute.
+- Limits for new models show up even when claude.ai gives them no display name.
+- Fixes, limits: a failed reading no longer makes a signed-out session look signed in, then sends "signed out"; an old
+  reading past its reset says "As of", not "Not started", and no longer promises that the plan covers; usage that drops
+  inside a week keeps a pace; a busy claude.ai is asked again after 3 minutes, not 30 seconds; signing in with another
+  account signs out of the old one first.
+- Fixes, the window and menus: Week and Month open on now; the View menu can bring back a hidden widget; Show the week
+  shows its check mark, and the notch has it too; Settings keeps its tab and place; 24-hour clocks get 24-hour labels.
+- Fixes, the calendar: a session belongs to the project most of it was in; complete old weeks aren't marked as missing
+  data; installing git later fills in commits; first messages sent through the SDK count; one backup a day is kept for a week.
+- First run reads nothing until you press Continue, and Claude Code writes the weekly report with every tool off.
+
 ## 1.2.0
 
 - Your pace on the water: each water card shows where its water would stand right now if you used the week evenly, so

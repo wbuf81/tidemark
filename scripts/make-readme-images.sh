@@ -32,6 +32,7 @@ copy() {
   done
 }
 copy hero hero "$HERO_WIDTH"
+copy themes themes "$STEP_WIDTH"
 for name in $STEPS; do copy "$name" "$name" "$STEP_WIDTH"; done
 for name in $FEATURES; do copy "feature-$name" "feature-$name" "$STEP_WIDTH"; done
 

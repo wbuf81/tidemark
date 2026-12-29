@@ -56,6 +56,22 @@ enum ReadmeShots: ShotProvider {
                 guard let trends = readmeTrends(stage, sky: .band(.sunset), dark: true, height: 700) else { return nil }
                 return Renderer.picture(ReadmeShareCard(trends: trends, model: readmePlans(stage, mood: nil)), dark: true)
             },
+            shot("themes", "The five animated themes, each with the week-first card: Harbor Labs over pace, Personal the plan in use") { dark in
+                @MainActor func cards(_ theme: WidgetTheme) -> some View {
+                    let model = readmePlans(stage, mood: nil)
+                    model.settings.widgetTheme = theme
+                    model.settings.cardLayout = .weekFirst
+                    return VStack(alignment: .leading, spacing: 6) {
+                        WidgetView(model: model, actions: .none, width: 330).fixedSize()
+                        Text(theme.label).font(Theme.font(12, .semibold)).foregroundStyle(Palette.fg).padding(.leading, 4)
+                    }
+                }
+                return Renderer.picture(VStack(spacing: 18) {
+                    HStack(spacing: 22) { cards(.tokyo); cards(.orbit) }
+                    HStack(spacing: 22) { cards(.nebula); cards(.drive) }
+                    cards(.blocks)
+                }.padding(24).background(Palette.page), dark: dark)
+            },
             shot("step-reads", "First run, step 2 of 4: What Tidemark reads") { firstRun(2, $0) },
             shot("step-plan-limits", "First run, step 3 of 4: Show your plan's limits? with Anthropic's warning") { firstRun(3, $0) },
             shot("step-widget", "The widget beside the Dock: a water card per plan") { dark in

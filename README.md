@@ -20,6 +20,19 @@
 
 <p align="center"><sub>An independent app for people who use Claude Code. Not made by Anthropic.</sub></p>
 
+## New in 1.3: themes, and the week first
+
+Five animated themes join Water. Right-click the widget → <i>Theme</i>. In each, the scene fills up as you use the plan, just as the water does:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">
+    <img src="docs/images/themes-light.png" width="720" alt="The widget in five themes: Tokyo 99, a neon city; Low orbit, a planet rising; Nebula, glowing gas; Night drive, a road under a striped sun; and Falling blocks. Each card shows the week used, whether it will last, the 5 hours and which plan to use.">
+  </picture>
+</p>
+
+Pick <i>Card</i> → <b>Week first</b> to make the week the big number, with whether it will last, when it resets, your 5 hours as a bar, and <b>Switch</b> on the plan to use next. It works with every theme, Water included.
+
 ## New in 1.2: your pace on the water
 
 Each water card now shows where its water would stand **right now** if you used the week evenly: halfway through the week, the mark is halfway up. Under the mark, you have room. Over it, you're running hot. Right-click the widget and pick how it looks under <i>Pace mark</i>:

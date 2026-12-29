@@ -11,6 +11,7 @@ settled (the water risen), on skies drawn for the picture.
 
 hero              The Week window at sunset (a starry night with the moon in dark) with Personal's and
                   Harbor Labs's water cards tilted on the sea and the sun setting; 1280 x 600 points (2560 px)
+themes            The five animated themes, each with the week-first card
 feature-<name>    The "What it does" tiles, all 880 x 560 points (1760 x 1120 px). The window tiles (week, month,
                   trends, usage, names) are the window or pane on a soft sky, centred, 48 pt from the top and
                   cut by the tile's foot: the day sky in light, the night sky with stars in dark. The others

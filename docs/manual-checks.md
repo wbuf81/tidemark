@@ -32,6 +32,11 @@ a real Mac, a real account, or a person. Tick what you checked, and on which mac
 - [ ] Widget beside the Dock (bottom, left, right, auto-hidden) never sits under it. Repeat with
       minimized windows, a second display plugged in and out, and a changed resolution.
 - [ ] Every Settings → Widget position spot, then drag back.
+- [ ] `swift run Tidemark --check-menus` clicks every right-click menu item in every theme and finds 0 problems.
+- [ ] Each theme (right-click → Theme) on the bar, the strip and the notch: the scene drifts, is livelier while Claude Code works,
+      and stands still with Reduce Motion or Gentle motion when idle off. The choice is there after a relaunch.
+- [ ] Card → Week first with two plans: Switch shows on the plan the notification would name, Using on the one in use.
+- [ ] Hide the widget with the menu bar icon off: View → Show the Widget brings it back.
 - [ ] Resize through all sizes, light and dark; the width is remembered after relaunch.
 - [ ] The menu bar item and its menu: Refresh now, Hide for 1 hour, Settings…, Quit.
 - [ ] Notch: hover opens it and leaving closes it with no flicker; click opens the window; right-click
@@ -53,6 +58,7 @@ a real Mac, a real account, or a person. Tick what you checked, and on which mac
 - [ ] Off by default; the warning sheet shows before sign-in; neither button is the default.
 - [ ] Email link, Google and single sign-on sign in; the pop-up opens in its own window.
 - [ ] Sign out, then sign in again with Google: it asks for the account again.
+- [ ] Wi-Fi off while signed out: it stays signed out, with no "signed out" notification after.
 - [ ] Ending the session on claude.ai brings a "signed out" notification; clicking it opens sign-in.
 - [ ] One paid plan, a free plan only, and a plan that is turned off: each reads sensibly.
 - [ ] Wi-Fi off: the window says it can't reach claude.ai within a refresh, the widget shows
