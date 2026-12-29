@@ -65,7 +65,7 @@ import Testing
         #expect(formatting.cardTime(after(2.0 + 5.0 / 60), now: now) == "6:05pm")
         #expect(formatting.cardTime(after(36), now: now) == "Fri 4am")
         #expect(formatting.cardTime(after(24 * 6), now: now) == "27 Oct")
-        #expect([2, 36, 24 * 6].map { formatting.cardDay(after($0), now: now) } == ["6pm", "Fri", "27 Oct"])
+        #expect([2.0, 36.0, 144.0].map { formatting.cardDay(after($0), now: now) } == ["6pm", "Fri", "27 Oct"])
         #expect(Formatting(calendar: Self.calendar, twentyFourHour: true).cardTime(after(36), now: now) == "Fri 04:00")
     }
 
