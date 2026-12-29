@@ -101,11 +101,34 @@ public struct Formatting: Sendable {
     }
 
     private func format(_ date: Date, _ pattern: String) -> String {
+        Self.formatters.formatter(pattern, calendar: calendar, locale: locale).string(from: date)
+    }
+
+    private static let formatters = FormatterCache()
+}
+
+/// One formatter for each pattern, time zone and calendar. Making one takes far longer than using it, and a card's words are
+/// worked out on every frame it moves.
+private final class FormatterCache: @unchecked Sendable {
+    private struct Key: Hashable { let pattern: String; let zone: TimeZone; let calendar: Calendar.Identifier }
+    private let lock = NSLock()
+    private var made: [Key: DateFormatter] = [:]
+
+    func formatter(_ pattern: String, calendar: Calendar, locale: Locale) -> DateFormatter {
+        // The zone by name: the autoupdating one is always equal to itself, whatever zone the Mac is in now.
+        let zone = TimeZone(identifier: calendar.timeZone.identifier) ?? calendar.timeZone
+        let key = Key(pattern: pattern, zone: zone, calendar: calendar.identifier)
+        lock.lock()
+        defer { lock.unlock() }
+        if let known = made[key] { return known }
+        var fixed = Calendar(identifier: calendar.identifier)
+        fixed.timeZone = zone
         let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
+        formatter.calendar = fixed
+        formatter.timeZone = zone
         formatter.locale = locale
         formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        made[key] = formatter
+        return formatter
     }
 }

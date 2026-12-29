@@ -1,3 +1,5 @@
+import AppKit
+import os
 import SwiftUI
 import TidemarkCore
 
@@ -82,6 +84,33 @@ enum TokyoScene {
         for (rect, color, opacity) in twinkles { pen.c.fill(Path(rect), with: .color((s.out ? red : lit[color]).opacity(opacity))) }
     }
 
+    /// A letter's outline, centred on zero: laying it out as text on every frame cost more than the rest of the city.
+    private static func outline(_ letter: String) -> Path {
+        outlines.withLock { known in
+            if let path = known[letter] { return path }
+            let font = NSFont.systemFont(ofSize: 4.8, weight: .bold)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: letter, attributes: [.font: font]))
+            var path = Path()
+            for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+                // The run's own font: the system's has no Japanese and hands over to one that has.
+                let used = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
+                for i in 0..<CTRunGetGlyphCount(run) {
+                    var glyph = CGGlyph(), origin = CGPoint.zero
+                    CTRunGetGlyphs(run, CFRange(location: i, length: 1), &glyph)
+                    CTRunGetPositions(run, CFRange(location: i, length: 1), &origin)
+                    if let shape = CTFontCreatePathForGlyph(used, glyph, nil) {
+                        path.addPath(Path(shape), transform: CGAffineTransform(translationX: origin.x, y: origin.y))
+                    }
+                }
+            }
+            let box = path.boundingRect
+            path = path.applying(CGAffineTransform(translationX: -box.midX, y: -box.midY)).applying(CGAffineTransform(scaleX: 1, y: -1))
+            known[letter] = path
+            return path
+        }
+    }
+    private static let outlines = OSAllocatedUnfairLock(initialState: [String: Path]())
+
     private static func neon(_ pen: ScenePen, _ s: SceneSpec) {
         for (i, sign) in signs.enumerated() {
             let tall = Double(sign.text.count) * 5.2 + 2, x = s.width * sign.at, top = SceneMotion.height - tall - 1
@@ -94,8 +123,8 @@ enum TokyoScene {
             let tube = pen.faded(flicker)
             tube.c.stroke(Path(CGRect(x: x, y: top, width: 6.6, height: tall)), with: .color(color), lineWidth: 0.7)
             for (n, letter) in sign.text.enumerated() {
-                tube.c.draw(Text(letter).font(.system(size: 4.8, weight: .bold)).foregroundColor(color),
-                            at: CGPoint(x: x + 3.3, y: top + 3.6 + Double(n) * 5.2))
+                let at = CGAffineTransform(translationX: x + 3.3, y: top + 3.6 + Double(n) * 5.2)
+                tube.c.fill(outline(letter).applying(at), with: .color(color))
             }
         }
     }

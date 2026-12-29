@@ -104,4 +104,18 @@ import Testing
         #expect(Formatting(twentyFourHour: false).dayTicks.map(\.label) == ["12 AM", "6 AM", "noon", "6 PM", "12 AM"])
         #expect(Formatting(twentyFourHour: true).dayTicks.map(\.label) == ["00:00", "06:00", "12:00", "18:00", "24:00"])
     }
+
+    /// Formatters are kept between calls: one zone's must never answer for another's.
+    @Test func keptFormattersFollowTheTimeZone() {
+        let date = Date(timeIntervalSince1970: 1_798_572_433)
+        func time(_ zone: String) -> String {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: zone)!
+            return Formatting(calendar: calendar).cardTime(date, now: date)
+        }
+        let newYork = time("America/New_York"), tokyo = time("Asia/Tokyo")
+        #expect(newYork != tokyo)
+        #expect(time("America/New_York") == newYork)
+        #expect(time("Asia/Tokyo") == tokyo)
+    }
 }

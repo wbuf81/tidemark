@@ -3,7 +3,7 @@ import TidemarkCore
 
 /// The week-first card's words: the plan and which one to use, the week big with whether it will last, and the 5 hours as
 /// a slim bar. Drawn in one ink, so water can split two copies along its wave as it does the classic words.
-struct WeekFirstWords: View {
+struct WeekFirstWords: View, Equatable {
     let name: String
     let state: PlanState?
     let old: Bool

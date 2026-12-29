@@ -675,7 +675,7 @@ struct WaterWave: Shape {
 // MARK: The card
 
 /// The colours of one copy of the card's words.
-struct WaterInk {
+struct WaterInk: Equatable {
     let fg, dim, red: Color
     /// The copy over the water: white, with a soft blue shadow.
     let wet: Bool
@@ -1073,6 +1073,7 @@ struct WaterCardView: View {
                 WeekFirstWords(name: data.name, state: data.state, old: old, card: data.weekFirst(glance), tag: old ? nil : data.extras.tag,
                                theme: theme, ink: ink, counting: state?.counting(at: now), fit: WeekFirstCard.fit(room: room / Double(weekFirstScale)), narrow: width < 110,
                                k: k * weekFirstScale)
+                    .equatable()   // the scene moves on every frame; the words don't
             } else {
                 classicWords(glance, old: old, ink: ink, state: state, now: now)
             }
