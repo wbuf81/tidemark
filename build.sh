@@ -37,6 +37,7 @@ rm -f "${binaries[@]}"
 
 scripts/write-info-plist.sh "$STAGED/Contents/Info.plist" "$VERSION"
 cp Resources/Tidemark.icns "$STAGED/Contents/Resources/Tidemark.icns"
+cp -R Resources/scenes "$STAGED/Contents/Resources/scenes"
 cp LICENSE "$STAGED/Contents/Resources/LICENSE"
 
 # Signed with $TIDEMARK_SIGN_IDENTITY when set, else ad-hoc. The designated requirement is the

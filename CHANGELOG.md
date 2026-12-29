@@ -4,6 +4,7 @@
 
 - Five animated themes beside Water: Tokyo 99, Low orbit, Nebula, Night drive and Falling blocks. Right-click the widget
   or the notch and pick Theme, or Settings → Widget → Look. Every card is drawn in it, and it rises as the water does.
+  Low orbit and Nebula are made from pictures: a turning Earth at night with a space station over it, and drifting gas.
 - A week-first card, for any theme: the week used is the big number, with how far over or under pace it is, when it
   resets or runs out, the 5 hours as a bar, and Switch or Using on the plan to be on. Right-click → Card.
 - Much lighter while Claude Code works: a long session is read on from where it was left, not whole every minute.
