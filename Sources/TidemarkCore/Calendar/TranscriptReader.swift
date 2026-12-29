@@ -90,7 +90,7 @@ enum TranscriptReader {
     /// Subagent transcripts live deeper and are not read.
     static func files(projectsDir: URL, since: Date?) -> [URL] {
         let fm = FileManager.default
-        guard let folders = try? fm.contentsOfDirectory(at: projectsDir, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
+        guard let folders = try? fm.contentsOfDirectory(at: projectsDir.resolvingSymlinksInPath(), includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
         var found: [(url: URL, modified: Date)] = []
         for folder in folders {
             guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,

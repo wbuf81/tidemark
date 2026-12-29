@@ -14,7 +14,7 @@
   account signs out of the old one first.
 - Fixes, the window and menus: Week and Month open on now; the View menu can bring back a hidden widget; Show the week
   shows its check mark, and the notch has it too; Settings keeps its tab and place; 24-hour clocks get 24-hour labels.
-- Fixes, the calendar: a session belongs to the project most of it was in; complete old weeks aren't marked as missing
+- Fixes, the calendar: a linked Claude Code projects folder is read; a session belongs to the project most of it was in; complete old weeks aren't marked as missing
   data; installing git later fills in commits; first messages sent through the SDK count; one backup a day is kept for a week.
 - First run reads nothing until you press Continue, and Claude Code writes the weekly report with every tool off.
 

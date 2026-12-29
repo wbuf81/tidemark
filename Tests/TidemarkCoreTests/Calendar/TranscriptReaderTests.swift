@@ -100,6 +100,10 @@ import Testing
         #expect(TranscriptReader.files(projectsDir: projects, since: nil).map(\.lastPathComponent) == ["older.jsonl", "old.jsonl", "new.jsonl"])
         #expect(TranscriptReader.files(projectsDir: projects, since: utc("2026-10-01T00:00:00Z")).map(\.lastPathComponent) == ["old.jsonl", "new.jsonl"])
         #expect(TranscriptReader.files(projectsDir: projects.appendingPathComponent("missing"), since: nil).isEmpty)
+        // A projects folder kept elsewhere (a dotfiles repo, another disk) and linked to.
+        let link = tempDir().appendingPathComponent("projects")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: projects)
+        #expect(TranscriptReader.files(projectsDir: link, since: nil).count == 3)
     }
 
     // MARK: Reading on
